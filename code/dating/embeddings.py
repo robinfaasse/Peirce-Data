@@ -97,7 +97,10 @@ def _embed_chunks(chunks):
     tokenizer, model, device = _get_model()
     out = []
     for i in range(0, len(chunks), BATCH_SIZE):
-        batch = [tokenizer.build_inputs_with_special_tokens(c) for c in chunks[i:i + BATCH_SIZE]]
+        # [CLS] chunk [SEP], by hand (transformers 5 dropped
+        # build_inputs_with_special_tokens); at most 502 tokens.
+        batch = [[tokenizer.cls_token_id] + c + [tokenizer.sep_token_id]
+                 for c in chunks[i:i + BATCH_SIZE]]
         width = max(len(b) for b in batch)
         assert width <= 512
         ids = torch.full((len(batch), width), tokenizer.pad_token_id, dtype=torch.long)
