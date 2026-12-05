@@ -30,8 +30,8 @@
   }
 
   // Year colour: one blue hue, light -> dark (light mode) or dark -> light (dark mode).
-  const RAMP_LIGHT = ["#84b9f3", "#519ced", "#257de0", "#1b64be", "#0f4a96", "#0e3d7e"];
-  const RAMP_DARK = ["#1b64be", "#257de0", "#338ced", "#6aabf1", "#9dc8f7", "#cce3fd"];
+  const RAMP_LIGHT = ["#a9c3df", "#7ea3cc", "#5583b6", "#2b62a0", "#1f4d78", "#14334f"];
+  const RAMP_DARK = ["#24507d", "#2f66a3", "#5583b6", "#7ea3cc", "#a9c3df", "#d3e1ef"];
   const dark = () => window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches &&
     document.documentElement.dataset.theme !== "light";
   // Colour domain 1875-1912: almost all manuscripts fall here, earlier ones get the first step.

@@ -4,49 +4,73 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Peirce Manuscript</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap">
 <style>
+/* Palette: cool archive paper, iron-blue ink for UI and dated manuscripts,
+   amber for estimates. Type: Newsreader (headings, years), IBM Plex Sans (interface),
+   IBM Plex Mono (model identifiers only). */
 :root {
-  --bg: #f6f4ef; --surface: #ffffff; --text: #1f2328; --muted: #5f6670;
-  --border: #dcd8cf; --accent: #2a6f97; --accent-softer: #e6f0f6;
-  --err-bg: #fde4e1; --err-text: #8a1c12; --s1: #257de0; --s2: #f47230;
+  --bg: #eceff1; --surface: #fbfcfc; --text: #15202e; --muted: #59646f;
+  --border: #ccd3d9; --grid: #e0e5e9; --accent: #1f4d78; --accent-ink: #fbfcfc;
+  --accent-soft: #c3d4e6; --accent-softer: #e2eaf3;
+  --warn-bg: #fbefd9; --warn-text: #6a4508; --err-bg: #f8e1de; --err-text: #8a1c12;
+  --best: #1f4d78; --s1: #2b62a0; --s2: #d4881c; --est: #d4881c;
+  --serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #15171a; --surface: #1e2125; --text: #e6e6e3; --muted: #9aa1a9;
-    --border: #33373d; --accent: #6fb3dc; --accent-softer: #22323d;
-    --err-bg: #3f1d1a; --err-text: #f3a59c; --s1: #338ced; --s2: #e76624;
+    --bg: #0e1620; --surface: #15202c; --text: #e3e8ed; --muted: #94a1ae;
+    --border: #2a3847; --grid: #21303e; --accent: #8db7e2; --accent-ink: #0e1620;
+    --accent-soft: #2b4762; --accent-softer: #1b2c3d;
+    --warn-bg: #3a2e12; --warn-text: #f0d48a; --err-bg: #3f1d1a; --err-text: #f3a59c;
+    --best: #8db7e2; --s1: #5e98d8; --s2: #e3a347; --est: #e3a347;
   }
 }
 * { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text);
-  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-main { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
-a { color: var(--accent); }
-.back { font-size: .9rem; }
-h1 { font-size: 1.5rem; margin: 10px 0 2px; overflow-wrap: anywhere; }
-.meta { color: var(--muted); font-size: .9rem; margin-bottom: 16px; overflow-wrap: anywhere; }
-.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
-.panel h2 { font-size: 1rem; margin: 0 0 8px; }
-.dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
-.date { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
-.date .lab { color: var(--muted); font-size: .8rem; font-family: ui-monospace, Menlo, monospace; }
-.date .yr { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
-.date .rg { color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
-.date.cat { border-color: var(--s1); }
-.links { display: flex; gap: 10px; flex-wrap: wrap; }
-.links a { border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; text-decoration: none; font-size: .9rem; }
-.desc { font-size: .95rem; margin: 0; }
+  font: 400 16px/1.55 var(--sans); font-feature-settings: "tnum" 0; }
+main { max-width: 1000px; margin: 0 auto; padding: 40px 24px 72px; }
+a { color: var(--accent); text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font-family: var(--mono); font-size: .86em; background: var(--accent-softer); padding: 0 4px; border-radius: 3px; }
+
+main { max-width: 860px; }
+.back { font-size: .9rem; text-decoration: none; }
+.back:hover { text-decoration: underline; }
+h1 { font: 500 clamp(1.7rem, 4vw, 2.4rem)/1.1 var(--serif); letter-spacing: -.01em; margin: 14px 0 6px; overflow-wrap: anywhere;
+  font-variation-settings: "opsz" 60; }
+.meta { color: var(--muted); font-size: .9rem; margin-bottom: 22px; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 2px 16px; }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 18px 20px; margin-bottom: 18px; }
+.panel h2 { font: 500 1.3rem/1.2 var(--serif); margin: 0 0 12px; }
+.dates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border);
+  border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+.date { background: var(--surface); padding: 12px 14px; border-top: 3px solid transparent; }
+.date .lab { color: var(--muted); font-size: .8rem; line-height: 1.35; }
+.date .yr { font: 500 2rem/1.15 var(--serif); font-variant-numeric: lining-nums tabular-nums; margin-top: 2px; }
+.date .rg { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.date.cat { border-top-color: var(--s1); }
+.links { display: flex; gap: 8px; flex-wrap: wrap; }
+.links a { border: 1px solid var(--border); border-radius: 4px; padding: 5px 12px; text-decoration: none; font-size: .9rem; }
+.links a:hover { border-color: var(--accent); }
+.desc { font: 1.02rem/1.6 var(--serif); margin: 0; max-width: 70ch; }
 .pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
-.pills button { border: 1px solid var(--border); background: transparent; color: var(--text); padding: 3px 11px;
-  border-radius: 999px; cursor: pointer; font: inherit; font-size: .85rem; }
-.pills button[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.pills button { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 3px 11px;
+  border-radius: 4px; cursor: pointer; font: inherit; font-size: .85rem; }
+.pills button:hover { border-color: var(--accent); }
+.pills button[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .pills .sep { width: 12px; }
-.page { border-top: 1px solid var(--border); padding: 12px 0; }
-.page .pn { color: var(--muted); font-size: .8rem; margin-bottom: 4px; font-family: ui-monospace, Menlo, monospace; }
-.page pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font: 15px/1.6 Georgia, "Times New Roman", serif; }
+.page { border-top: 1px solid var(--grid); padding: 16px 0 14px; display: grid; grid-template-columns: 120px 1fr; gap: 18px; }
+.page .pn { color: var(--muted); font-size: .78rem; padding-top: 4px; overflow-wrap: anywhere; }
+.page pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font: 17px/1.65 var(--serif); max-width: 68ch; }
 .page .empty { color: var(--muted); font-style: italic; font-size: .9rem; }
-.more { margin-top: 12px; background: var(--accent); color: var(--surface); border: 0; border-radius: 8px; padding: 8px 18px; font: inherit; cursor: pointer; }
-.note { padding: 10px 14px; border-radius: 8px; font-size: .9rem; }
+@media (max-width: 560px) { .dates { grid-template-columns: repeat(2, 1fr); } .page { grid-template-columns: 1fr; gap: 4px; } main { padding: 24px 16px 56px; } }
+.more { margin-top: 12px; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 4px; padding: 9px 20px; font: inherit; font-weight: 600; cursor: pointer; }
+.note { padding: 10px 14px; border-radius: 4px; font-size: .9rem; border-left: 3px solid currentColor; }
 .note.err { background: var(--err-bg); color: var(--err-text); }
 .status { color: var(--muted); font-size: .85rem; }
 </style>
@@ -92,7 +116,7 @@ h1 { font-size: 1.5rem; margin: 10px 0 2px; overflow-wrap: anywhere; }
 
   const sources = ["iiif", "microfilm"].filter((s) => info[s] && info[s].length);
   let h = `<h1>${esc(ms.title)}</h1>
-    <div class="meta">${esc(info.full || ms.id)} · ${esc(ms.id)} · ${esc(ms.cat)} · ${fmt(ms.words)} words</div>
+    <div class="meta"><span>${esc(info.full || ms.id)}</span><span>${esc(ms.id)}</span><span>${esc(ms.cat)}</span><span>${fmt(ms.words)} words</span></div>
     <div class="panel"><h2>Date</h2><div class="dates">${catDate}${["hybrid_gbm", "tfidf_ridge", "style_gbm", "bge_ridge", "bge_hybrid_gbm"].filter((n) => ms.m[n]).map(est).join("")}</div></div>
     <div class="panel"><h2>Open elsewhere</h2><div class="links">
       ${info.scan ? `<a href="${esc(info.scan)}" target="_blank" rel="noopener">Colour scans at Harvard (Houghton) &#8599;</a>` : ""}
