@@ -23,6 +23,11 @@ import math
 import os
 import sys
 
+# One BLAS thread: with PyTorch (bge) loaded too, multi-threaded OpenBLAS can
+# deadlock after the embedding step. Must be set before numpy is imported.
+for _var in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"):
+    os.environ.setdefault(_var, "1")
+
 import joblib
 import numpy as np
 import pandas as pd
