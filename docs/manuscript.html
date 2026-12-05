@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Peirce Manuscript</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap">
+<style>
+/* Palette: cool archive paper, iron-blue ink for UI and dated manuscripts,
+   amber for estimates. Type: Newsreader (headings, years), IBM Plex Sans (interface),
+   IBM Plex Mono (model identifiers only). */
+:root {
+  --bg: #eceff1; --surface: #fbfcfc; --text: #15202e; --muted: #59646f;
+  --border: #ccd3d9; --grid: #e0e5e9; --accent: #1f4d78; --accent-ink: #fbfcfc;
+  --accent-soft: #c3d4e6; --accent-softer: #e2eaf3;
+  --warn-bg: #fbefd9; --warn-text: #6a4508; --err-bg: #f8e1de; --err-text: #8a1c12;
+  --best: #1f4d78; --s1: #2b62a0; --s2: #d4881c; --est: #d4881c;
+  --serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1620; --surface: #15202c; --text: #e3e8ed; --muted: #94a1ae;
+    --border: #2a3847; --grid: #21303e; --accent: #8db7e2; --accent-ink: #0e1620;
+    --accent-soft: #2b4762; --accent-softer: #1b2c3d;
+    --warn-bg: #3a2e12; --warn-text: #f0d48a; --err-bg: #3f1d1a; --err-text: #f3a59c;
+    --best: #8db7e2; --s1: #5e98d8; --s2: #e3a347; --est: #e3a347;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 400 16px/1.55 var(--sans); font-feature-settings: "tnum" 0; }
+main { max-width: 1000px; margin: 0 auto; padding: 40px 24px 72px; }
+a { color: var(--accent); text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font-family: var(--mono); font-size: .86em; background: var(--accent-softer); padding: 0 4px; border-radius: 3px; }
+
+main { max-width: 860px; }
+.back { font-size: .9rem; text-decoration: none; }
+.back:hover { text-decoration: underline; }
+h1 { font: 500 clamp(1.7rem, 4vw, 2.4rem)/1.1 var(--serif); letter-spacing: -.01em; margin: 14px 0 6px; overflow-wrap: anywhere;
+  font-variation-settings: "opsz" 60; }
+.meta { color: var(--muted); font-size: .9rem; margin-bottom: 22px; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 2px 16px; }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 18px 20px; margin-bottom: 18px; }
+.panel h2 { font: 500 1.3rem/1.2 var(--serif); margin: 0 0 12px; }
+.dates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border);
+  border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+.date { background: var(--surface); padding: 12px 14px; border-top: 3px solid transparent; }
+.date .lab { color: var(--muted); font-size: .8rem; line-height: 1.35; }
+.date .yr { font: 500 2rem/1.15 var(--serif); font-variant-numeric: lining-nums tabular-nums; margin-top: 2px; }
+.date .rg { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.date.cat { border-top-color: var(--s1); }
+.links { display: flex; gap: 8px; flex-wrap: wrap; }
+.links a { border: 1px solid var(--border); border-radius: 4px; padding: 5px 12px; text-decoration: none; font-size: .9rem; }
+.links a:hover { border-color: var(--accent); }
+.desc { font: 1.02rem/1.6 var(--serif); margin: 0; max-width: 70ch; }
+.pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+.pills button { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 3px 11px;
+  border-radius: 4px; cursor: pointer; font: inherit; font-size: .85rem; }
+.pills button:hover { border-color: var(--accent); }
+.pills button[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.pills .sep { width: 12px; }
+.page { border-top: 1px solid var(--grid); padding: 16px 0 14px; display: grid; grid-template-columns: 120px 1fr; gap: 18px; }
+.page .pn { color: var(--muted); font-size: .78rem; padding-top: 4px; overflow-wrap: anywhere; }
+.page pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font: 17px/1.65 var(--serif); max-width: 68ch; }
+.page .empty { color: var(--muted); font-style: italic; font-size: .9rem; }
+@media (max-width: 560px) { .dates { grid-template-columns: repeat(2, 1fr); } .page { grid-template-columns: 1fr; gap: 4px; } main { padding: 24px 16px 56px; } }
+.more { margin-top: 12px; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 4px; padding: 9px 20px; font: inherit; font-weight: 600; cursor: pointer; }
+.note { padding: 10px 14px; border-radius: 4px; font-size: .9rem; border-left: 3px solid currentColor; }
+.note.err { background: var(--err-bg); color: var(--err-text); }
+.status { color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html#all">&larr; All manuscripts</a>
+  <div id="app"><p class="status">Loading...</p></div>
+</main>
+<script src="engine.js?v=202612051520"></script>
+<script>
+(async function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const fmt = (n) => n.toLocaleString("en-US");
+  const id = new URLSearchParams(location.search).get("id");
+  const PAGE_BATCH = 15;
+
+  let ms, pages;
+  try {
+    const [all, pg] = await Promise.all([fetch("model/manuscripts.json?v=202612051520").then((r) => r.json()),
+                                         fetch("model/pages.json?v=202612051520").then((r) => r.json())]);
+    ms = all.find((m) => m.id === id);
+    pages = pg;
+    if (!ms) throw new Error(`No manuscript "${id}"`);
+  } catch (err) {
+    $("app").innerHTML = `<div class="note err">${esc(err.message)}</div>`;
+    return;
+  }
+  const info = pages.manuscripts[id] || {};
+  document.title = `${ms.title} (${ms.id})`;
+
+  const est = (name) => {
+    const [p, lo, hi] = ms.m[name];
+    return `<div class="date"><div class="lab">${name}${ms.train ? " (cross-validated)" : ""}</div>
+      <div class="yr">${Math.round(p)}</div><div class="rg">80% range ${Math.floor(lo)}-${Math.ceil(hi)}</div></div>`;
+  };
+  const catDate = ms.dated
+    ? `<div class="date cat"><div class="lab">Catalogue date</div><div class="yr">${ms.date[1] === ms.date[2] ? ms.date[1] : ms.date[1] + "-" + ms.date[2]}</div>
+       <div class="rg">used as target: ${ms.date[0]}</div></div>`
+    : `<div class="date"><div class="lab">Catalogue date</div><div class="yr">undated</div><div class="rg">estimated by the models</div></div>`;
+
+  const sources = ["iiif", "microfilm"].filter((s) => info[s] && info[s].length);
+  let h = `<h1>${esc(ms.title)}</h1>
+    <div class="meta"><span>${esc(info.full || ms.id)}</span><span>${esc(ms.id)}</span><span>${esc(ms.cat)}</span><span>${fmt(ms.words)} words</span></div>
+    <div class="panel"><h2>Date</h2><div class="dates">${catDate}${["hybrid_gbm", "tfidf_ridge", "style_gbm", "bge_ridge", "bge_hybrid_gbm"].filter((n) => ms.m[n]).map(est).join("")}</div></div>
+    <div class="panel"><h2>Open elsewhere</h2><div class="links">
+      ${info.scan ? `<a href="${esc(info.scan)}" target="_blank" rel="noopener">Colour scans at Harvard (Houghton) &#8599;</a>` : ""}
+      <a href="${esc(pages.tree_base + ms.id)}" target="_blank" rel="noopener">Transcription files on GitHub &#8599;</a>
+    </div>${info.scan ? "" : `<p class="status" style="margin:8px 0 0">Houghton has no online colour scans for this manuscript; it exists on the 1966 microfilm.</p>`}</div>`;
+  if (info.desc) h += `<div class="panel"><h2>Catalogue description</h2><p class="desc">${esc(info.desc)}</p></div>`;
+  h += `<div class="panel"><h2>Transcription</h2>
+    <div class="pills" id="ctl">
+      ${sources.map((s) => `<button type="button" role="radio" data-src="${s}" aria-checked="false">${s === "iiif" ? "Colour scans" : "Microfilm"} (${info[s].length} pages)</button>`).join("")}
+      <span class="sep"></span>
+      <button type="button" role="radio" data-clean="1" aria-checked="true">Cleaned</button>
+      <button type="button" role="radio" data-clean="0" aria-checked="false">With tags</button>
+    </div>
+    <p class="status" style="margin:0 0 8px">Automatic transcription (Google Gemini), mostly not proofread. Cleaned = struck-through text and tags removed, as used by the models.</p>
+    <div id="pages"></div><div id="pages-more"></div></div>`;
+  $("app").innerHTML = h;
+
+  const state = { src: sources.includes(ms.src) ? ms.src : sources[0], clean: true, shown: 0, cache: {} };
+  const ctl = $("ctl");
+  function syncButtons() {
+    ctl.querySelectorAll("[data-src]").forEach((b) => b.setAttribute("aria-checked", b.dataset.src === state.src));
+    ctl.querySelectorAll("[data-clean]").forEach((b) => b.setAttribute("aria-checked", (b.dataset.clean === "1") === state.clean));
+  }
+  ctl.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.src) state.src = b.dataset.src;
+    if (b.dataset.clean) state.clean = b.dataset.clean === "1";
+    syncButtons();
+    state.shown = 0;
+    $("pages").innerHTML = "";
+    more();
+  });
+
+  async function fetchPage(name) {
+    const key = state.src + "/" + name;
+    if (!(key in state.cache)) {
+      const res = await fetch(pages.raw_base + ms.id + "/" + key);
+      state.cache[key] = res.ok ? await res.text() : null;
+    }
+    return state.cache[key];
+  }
+
+  async function more() {
+    if (!state.src) { $("pages").innerHTML = `<p class="status">No transcription pages.</p>`; return; }
+    const list = info[state.src], from = state.shown, to = Math.min(list.length, from + PAGE_BATCH);
+    $("pages-more").innerHTML = `<p class="status">Loading pages ${from + 1}-${to} of ${list.length}...</p>`;
+    const src = state.src, clean = state.clean;
+    const texts = await Promise.all(list.slice(from, to).map(fetchPage));
+    if (src !== state.src || clean !== state.clean || state.shown !== from) return;   // switched meanwhile
+    $("pages").insertAdjacentHTML("beforeend", texts.map((t, i) => {
+      const text = t === null ? null : (clean ? PeirceEngine.cleanPage(t) : t.trim());
+      const body = text === null ? `<div class="empty">Could not load this page.</div>`
+        : text ? `<pre>${esc(text)}</pre>` : `<div class="empty">Blank page.</div>`;
+      return `<div class="page"><div class="pn">${esc(list[from + i])}</div>${body}</div>`;
+    }).join(""));
+    state.shown = to;
+    $("pages-more").innerHTML = to < list.length
+      ? `<button class="more" type="button">Show next ${Math.min(PAGE_BATCH, list.length - to)} pages (${list.length - to} left)</button>` : "";
+    const btn = $("pages-more").querySelector("button");
+    if (btn) btn.addEventListener("click", more);
+  }
+  syncButtons();
+  more();
+})();
+</script>
+</body>
+</html>

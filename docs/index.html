@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Peirce Manuscript Dating</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap">
+<style>
+/* Palette: cool archive paper, iron-blue ink for UI and dated manuscripts,
+   amber for estimates. Type: Newsreader (headings, years), IBM Plex Sans (interface),
+   IBM Plex Mono (model identifiers only). */
+:root {
+  --bg: #eceff1; --surface: #fbfcfc; --text: #15202e; --muted: #59646f;
+  --border: #ccd3d9; --grid: #e0e5e9; --accent: #1f4d78; --accent-ink: #fbfcfc;
+  --accent-soft: #c3d4e6; --accent-softer: #e2eaf3;
+  --warn-bg: #fbefd9; --warn-text: #6a4508; --err-bg: #f8e1de; --err-text: #8a1c12;
+  --best: #1f4d78; --s1: #2b62a0; --s2: #d4881c; --est: #d4881c;
+  --serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1620; --surface: #15202c; --text: #e3e8ed; --muted: #94a1ae;
+    --border: #2a3847; --grid: #21303e; --accent: #8db7e2; --accent-ink: #0e1620;
+    --accent-soft: #2b4762; --accent-softer: #1b2c3d;
+    --warn-bg: #3a2e12; --warn-text: #f0d48a; --err-bg: #3f1d1a; --err-text: #f3a59c;
+    --best: #8db7e2; --s1: #5e98d8; --s2: #e3a347; --est: #e3a347;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 400 16px/1.55 var(--sans); font-feature-settings: "tnum" 0; }
+main { max-width: 1000px; margin: 0 auto; padding: 40px 24px 72px; }
+a { color: var(--accent); text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font-family: var(--mono); font-size: .86em; background: var(--accent-softer); padding: 0 4px; border-radius: 3px; }
+
+/* masthead */
+.mast { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px 32px; }
+h1 { font: 500 clamp(2rem, 5vw, 3.1rem)/1.02 var(--serif); letter-spacing: -.015em; margin: 0;
+  font-variation-settings: "opsz" 72; }
+.mast .who { color: var(--muted); margin: 12px 0 0; max-width: 62ch; font-size: .98rem; }
+.ruler { margin: 26px 0 0; position: relative; }
+.ruler svg { display: block; width: 100%; height: 64px; overflow: visible; }
+.ruler .tk { stroke: var(--muted); }
+.ruler .bar { fill: var(--accent); opacity: .42; }
+.ruler text { fill: var(--muted); font: 12px var(--sans); font-variant-numeric: tabular-nums; }
+.ruler .cap { color: var(--muted); font-size: .8rem; margin-top: 2px; min-height: 1.3em; }
+.ruler .mk { opacity: 0; transition: opacity .5s ease, transform .9s cubic-bezier(.2, .7, .2, 1); }
+.ruler .mk.on { opacity: 1; }
+.ruler .mk rect { fill: var(--est); opacity: .28; }
+.ruler .mk line { stroke: var(--est); stroke-width: 2.5; }
+.ruler .mk text { fill: var(--text); font: 600 15px var(--serif); }
+@media (prefers-reduced-motion: reduce) { .ruler .mk { transition: none; } }
+
+.views { display: flex; gap: 28px; border-bottom: 1px solid var(--border); margin: 18px 0 28px; flex-wrap: wrap; }
+.views a { color: var(--muted); text-decoration: none; padding: 10px 0 9px; border-bottom: 3px solid transparent;
+  margin-bottom: -1px; font-weight: 500; }
+.views a:hover { color: var(--text); }
+.views a[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); }
+
+.sub { color: var(--muted); margin: 0 0 22px; max-width: 68ch; }
+.hidden { display: none !important; }
+
+/* estimate form */
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 20px; }
+.tabs { display: inline-flex; margin-bottom: 14px; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.tabs button { border: 0; border-right: 1px solid var(--border); background: transparent; color: var(--muted);
+  padding: 7px 14px; cursor: pointer; font: inherit; font-size: .9rem; }
+.tabs button:last-child { border-right: 0; }
+.tabs button:hover { color: var(--text); }
+.tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+textarea { width: 100%; min-height: 240px; resize: vertical; padding: 14px 16px; font: 14px/1.6 var(--mono);
+  background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px; }
+textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.drop { border: 1.5px dashed var(--border); border-radius: 4px; padding: 36px 20px; text-align: center; color: var(--muted); background: var(--bg); }
+.drop.over { border-color: var(--accent); background: var(--accent-softer); }
+.drop label { color: var(--accent); cursor: pointer; text-decoration: underline; }
+.drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.drop label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.filelist { font-size: .85rem; color: var(--muted); margin-top: 10px; overflow-wrap: anywhere; }
+.actions { display: flex; align-items: center; gap: 12px 20px; margin-top: 16px; flex-wrap: wrap; }
+.go { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 4px; padding: 11px 24px;
+  font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.go:hover:not(:disabled) { filter: brightness(1.12); }
+.go:disabled { opacity: .45; cursor: default; }
+.opt { font-size: .85rem; color: var(--muted); flex: 1 1 320px; display: flex; gap: 8px; align-items: baseline; }
+.opt input { accent-color: var(--accent); }
+.status { color: var(--muted); font-size: .88rem; }
+
+/* estimate result */
+#result { margin-top: 32px; }
+.meta { color: var(--muted); font-size: .9rem; margin-bottom: 12px; }
+.note { padding: 10px 14px; border-radius: 4px; margin-bottom: 10px; font-size: .9rem; border-left: 3px solid currentColor; }
+.note.warn { background: var(--warn-bg); color: var(--warn-text); }
+.note.err { background: var(--err-bg); color: var(--err-text); }
+.chart { width: 100%; height: auto; display: block; margin: 8px 0 4px; }
+.chart + .meta { margin-bottom: 22px; font-size: .8rem; }
+.chart text { fill: var(--muted); font: 12px var(--sans); }
+.chart .lbl { fill: var(--text); font: 13px var(--mono); }
+.cards { display: flex; flex-wrap: wrap; gap: 1px;
+  background: var(--border); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.card { flex: 1 1 220px; background: var(--surface); padding: 18px 18px 16px; border-top: 3px solid transparent; }
+.card.pending { color: var(--muted); }
+.card.best { border-top-color: var(--best); }
+.card h3 { margin: 0; font: 500 .95rem var(--mono); }
+.badge { display: inline-block; font: 600 .72rem var(--sans); color: var(--best); margin-left: 8px; vertical-align: 1px; }
+.desc { color: var(--muted); font-size: .82rem; margin: 4px 0 14px; min-height: 3.1em; }
+.year { font: 500 3rem/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.01em;
+  font-variation-settings: "opsz" 60; }
+.ranges { margin: 12px 0 0; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.ranges div { display: flex; justify-content: space-between; padding: 2px 0; }
+.ranges span:first-child { color: var(--muted); }
+.cv { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--grid); color: var(--muted); font-size: .78rem; line-height: 1.45; }
+
+footer { color: var(--muted); font-size: .82rem; margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); max-width: 92ch; }
+
+/* shared chart blocks */
+.tiles { display: flex; flex-wrap: wrap; gap: 1px; margin-bottom: 24px;
+  background: var(--border); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.tile { flex: 1 1 140px; background: var(--surface); padding: 14px 18px 12px; }
+.tile .num { font: 500 2.1rem/1.1 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+.tile .lab { color: var(--muted); font-size: .84rem; }
+.block { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 22px 20px; margin-bottom: 22px; }
+.block h2 { font: 500 1.45rem/1.2 var(--serif); margin: 0 0 6px; }
+.block .lead { color: var(--muted); font-size: .92rem; margin: 0 0 14px; max-width: 78ch; }
+.block ol { padding-left: 22px; margin: 8px 0 0; max-width: 80ch; }
+.block li { margin-bottom: 8px; }
+.block li::marker { color: var(--muted); }
+.legend { display: flex; gap: 6px 18px; font-size: .84rem; color: var(--muted); margin: 4px 0 8px; flex-wrap: wrap; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--c); vertical-align: -1px; }
+svg.viz { width: 100%; height: auto; display: block; overflow: visible; }
+svg.viz text { fill: var(--muted); font: 12px var(--sans); font-variant-numeric: tabular-nums; }
+svg.viz text.ink { fill: var(--text); }
+svg.viz .hit { fill: transparent; cursor: default; }
+svg.viz .row:hover .hit { fill: var(--accent-softer); }
+details { margin-top: 12px; font-size: .86rem; }
+details summary { color: var(--accent); cursor: pointer; font-weight: 500; }
+details.block > summary { font-size: .95rem; }
+details table { border-collapse: collapse; margin-top: 10px; font-variant-numeric: tabular-nums; }
+details th { color: var(--muted); font-weight: 500; }
+details th, details td { border-bottom: 1px solid var(--grid); padding: 4px 14px 4px 0; text-align: left; }
+details td.n, details th.n { text-align: right; }
+.tip { position: fixed; pointer-events: none; background: var(--text); color: var(--bg); font-size: .8rem; padding: 7px 10px;
+  border-radius: 4px; white-space: nowrap; z-index: 10; display: none; line-height: 1.4; }
+
+/* all manuscripts */
+.controls { display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; padding: 16px 18px; margin-bottom: 22px; }
+.ctl { display: flex; gap: 12px; align-items: baseline; }
+.ctl-lab { color: var(--muted); font-size: .84rem; width: 82px; flex: none; }
+.pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.pills button { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 3px 11px;
+  border-radius: 4px; cursor: pointer; font: inherit; font-size: .83rem; }
+.pills button:hover { border-color: var(--accent); }
+.pills button[aria-pressed="true"], .pills button[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.pills button .c { opacity: .65; margin-left: 5px; font-variant-numeric: tabular-nums; }
+#all-model button { font-family: var(--mono); font-size: .8rem; }
+@media (max-width: 560px) { .ctl { flex-direction: column; gap: 4px; } }
+svg.viz .dot { stroke: var(--surface); stroke-width: 1; }
+svg.viz .dot.hollow { fill: var(--surface) !important; stroke-width: 2; }
+svg.viz .hl { stroke: var(--text); stroke-width: 2; }
+.ramp { height: 10px; border-radius: 2px; width: 160px; display: inline-block; vertical-align: middle; margin: 0 6px; }
+
+.zoombar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 10px; font-size: .82rem; }
+.zoombar > button { border: 1px solid var(--border); background: var(--surface); color: var(--text); min-width: 30px; padding: 3px 10px;
+  border-radius: 4px; cursor: pointer; font: inherit; }
+.zoombar > button:hover { border-color: var(--accent); }
+.zoombar .zsep { width: 8px; }
+.zoombar .zlab { color: var(--muted); }
+.zoombar .zstate { margin-left: auto; color: var(--text); font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  .zoombar .zhint { display: none; } main { padding: 28px 16px 56px; }
+  .views { gap: 14px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .views a { white-space: nowrap; font-size: .88rem; }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
+  .tabs button { font-size: .8rem; padding: 7px 6px; line-height: 1.25; }
+  .tile .num { font-size: 1.7rem; }
+}
+svg.viz .zbox { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-dasharray: 4 3; }
+</style>
+</head>
+<body>
+<main>
+  <header class="mast">
+    <div>
+      <h1>Dating Peirce&rsquo;s manuscripts</h1>
+      <p class="who">Year estimates for the papers of Charles S. Peirce (1839&ndash;1914), made from the words of each transcription.</p>
+    </div>
+  </header>
+  <figure class="ruler" id="ruler" aria-label="Dated manuscripts per year, 1850 to 1914">
+    <svg id="ruler-svg" aria-hidden="true"></svg>
+    <figcaption class="cap" id="ruler-cap">Dated manuscripts per year, 1850 to 1914</figcaption>
+  </figure>
+  <nav class="views" aria-label="Sections">
+    <a href="#estimate" data-view="estimate" aria-current="page">Estimate a date</a>
+    <a href="#all" data-view="all">All manuscripts</a>
+    <a href="#dataset" data-view="dataset">About the dataset</a>
+  </nav>
+
+  <section id="view-estimate">
+  <p class="sub">Upload or paste a manuscript to get the year estimate from each of the five models, with an 80% and a 95% range. Everything runs in your browser: your text is not sent anywhere.</p>
+
+  <div class="panel">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="paste">Paste text</button>
+      <button role="tab" aria-selected="false" data-tab="files">Upload .txt files</button>
+      <button role="tab" aria-selected="false" data-tab="folder">Upload manuscript folder</button>
+    </div>
+
+    <div id="tab-paste">
+      <textarea id="text" placeholder="Paste the transcription here..."></textarea>
+    </div>
+    <div id="tab-files" class="hidden">
+      <div class="drop" id="drop-files">
+        Drop one or more .txt files here (pages are sorted like the cleaning script),
+        or <label>choose files<input type="file" id="in-files" accept=".txt,text/plain" multiple></label>.
+        <div class="filelist" id="list-files"></div>
+      </div>
+    </div>
+    <div id="tab-folder" class="hidden">
+      <div class="drop" id="drop-folder">
+        Choose a raw manuscript folder, e.g. <code>data/manuscripts/MS-0001_hou02614c00003</code>,
+        with <code>iiif/</code> and/or <code>microfilm/</code> inside:
+        <label>choose folder<input type="file" id="in-folder" webkitdirectory directory multiple></label>.
+        <div class="filelist" id="list-folder"></div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="go" id="go" disabled>Estimate date</button>
+      <label class="opt"><input type="checkbox" id="use-bge" checked> Include the two bge models (first time: downloads bge-base-en-v1.5, about 440 MB, then cached by your browser)</label>
+      <span class="status" id="status"></span>
+    </div>
+  </div>
+
+  <div id="result"></div>
+  </section>
+
+  <section id="view-all" class="hidden">
+    <p class="sub">All 1,624 manuscripts by Peirce: dated ones at their catalogue date, undated ones at the model's estimate with its 80% range.</p>
+    <div class="controls">
+      <div class="ctl"><span class="ctl-lab">Model</span><div class="pills" id="all-model" role="radiogroup" aria-label="Model"></div></div>
+      <div class="ctl"><span class="ctl-lab">Show</span><div class="pills" id="all-which" role="radiogroup" aria-label="Which manuscripts"></div></div>
+      <div class="ctl ctl-wide"><span class="ctl-lab">Categories</span><div class="pills" id="all-cats" aria-label="Categories"></div></div>
+    </div>
+    <div id="all-body">Loading...</div>
+  </section>
+
+  <section id="view-dataset" class="hidden" aria-live="polite">
+    <p class="sub">Where the 914 training manuscripts come from, how the text was cleaned, and what the data look like.</p>
+    <div id="dataset">Loading...</div>
+  </section>
+
+  <footer>
+    Models trained on 914 dated manuscripts; scores are from grouped 5-fold cross-validation.
+    Years written in the text are masked before prediction. Estimates are clipped to 1850-1914.
+    Ranges are cross-conformal (MAPIE): the estimate plus or minus the 80% or 95% quantile of the
+    out-of-fold errors. Code: <a href="https://github.com/robinfaasse/Peirce-Data">github.com/robinfaasse/Peirce-Data</a>.
+  </footer>
+</main>
+
+<script src="engine.js?v=202612051520"></script>
+<script src="dataset.js?v=202612051520"></script>
+<script src="all.js?v=202612051700"></script>
+<script>
+const state = { tab: "paste", files: [], folder: [] };
+const $ = (id) => document.getElementById(id);
+
+document.querySelectorAll(".tabs button").forEach((b) => {
+  b.addEventListener("click", () => {
+    state.tab = b.dataset.tab;
+    document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-selected", x === b));
+    ["paste", "files", "folder"].forEach((t) => $("tab-" + t).classList.toggle("hidden", t !== state.tab));
+  });
+});
+
+function showList(el, files) {
+  if (!files.length) { el.textContent = ""; return; }
+  const names = files.slice(0, 8).map((f) => f.webkitRelativePath || f.name);
+  el.textContent = `${files.length} file(s): ${names.join(", ")}${files.length > 8 ? ", ..." : ""}`;
+}
+function txtOnly(list) { return [...list].filter((f) => f.name.toLowerCase().endsWith(".txt")); }
+
+$("in-files").addEventListener("change", (e) => { state.files = txtOnly(e.target.files); showList($("list-files"), state.files); });
+$("in-folder").addEventListener("change", (e) => { state.folder = txtOnly(e.target.files); showList($("list-folder"), state.folder); });
+
+const drop = $("drop-files");
+["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => { state.files = txtOnly(e.dataTransfer.files); showList($("list-files"), state.files); });
+
+async function readPages(files) {
+  return Promise.all(files.map(async (f) => ({ path: f.webkitRelativePath || f.name, text: await f.text() })));
+}
+
+$("go").addEventListener("click", async () => {
+  let payload;
+  if (state.tab === "paste") {
+    if (!$("text").value.trim()) return setStatus("Paste some text first.");
+    payload = { text: $("text").value };
+  } else {
+    const files = state.tab === "files" ? state.files : state.folder;
+    if (!files.length) return setStatus("Choose at least one .txt file first.");
+    payload = { pages: await readPages(files) };
+  }
+  $("go").disabled = true;
+  setStatus("Estimating...");
+  await new Promise((r) => setTimeout(r, 30));   // let the status paint first
+  try {
+    let text, source, nPages = null;
+    if (payload.pages) ({ text, source, nPages } = PeirceEngine.textFromPages(payload.pages));
+    else { text = PeirceEngine.collapse(PeirceEngine.cleanPage(payload.text)); source = "pasted text"; }
+    const nWords = text ? text.split(" ").length : 0;
+    if (!nWords) { render({ error: "No text found after cleaning." }); return; }
+    const models = PeirceEngine.predict(model, text);
+    const warnings = [];
+    if (nWords < 300) warnings.push("Short text (under 300 words): in cross-validation the 80% range covered the true date only 54-73% of the time for texts this short.");
+    const result = { n_words: nWords, source, n_pages: nPages, best: model.meta.best, models, warnings };
+    const finish = () => {
+      const preds = Object.values(result.models).map((m) => m.pred);
+      const early = "Estimate before 1885: the models pull early manuscripts towards the 1890s, so the real date may be earlier and outside the range.";
+      if (preds.reduce((a, b) => a + b, 0) / preds.length < 1885 && !warnings.includes(early)) warnings.push(early);
+      render(result);
+    };
+    finish();
+    if ($("use-bge").checked) {
+      result.pending = PeirceEngine.BGE_MODELS;
+      render(result);
+      try {
+        Object.assign(result.models, await PeirceEngine.predictBge(model, text, setStatus));
+      } catch (err) {
+        warnings.push("The bge models could not run in this browser: " + err.message);
+      }
+      result.pending = null;
+      finish();
+    }
+  } catch (err) {
+    render({ error: "Something went wrong: " + err.message });
+  } finally {
+    $("go").disabled = false;
+    setStatus("");
+  }
+});
+
+
+// Masthead ruler: dated training manuscripts per year, 1850-1914, and the
+// latest estimate marked on it.
+const Ruler = (() => {
+  const Y0 = 1850, Y1 = 1915, NS = "http://www.w3.org/2000/svg";
+  let counts = null, mark = null;
+  function draw() {
+    const svg = $("ruler-svg"), W = svg.clientWidth, base = 40;
+    if (!W) return;
+    const x = (v) => (v - Y0) / (Y1 - Y0) * W;
+    let s = `<line class="tk" x1="0" x2="${W}" y1="${base}" y2="${base}"/>`;
+    if (counts) {
+      const max = Math.max(...counts.c), bw = Math.max(W / (Y1 - Y0) - 2, 1);
+      counts.y.forEach((y, i) => {
+        const h = Math.max(counts.c[i] / max * (base - 4), counts.c[i] ? 1.5 : 0);
+        if (h) s += `<rect class="bar" x="${x(y) + 1}" y="${base - h}" width="${bw}" height="${h}"><title>${y}: ${counts.c[i]} dated manuscripts</title></rect>`;
+      });
+    }
+    for (let t = Y0; t <= 1914; t++) {
+      const dec = t % 10 === 0;
+      s += `<line class="tk" x1="${x(t)}" x2="${x(t)}" y1="${base}" y2="${base + (dec ? 9 : 4)}" stroke-width="${dec ? 1.2 : .6}"/>`;
+      if (dec && (W > 520 || t % 20 === 10) && x(1914) - x(t) > 40) s += `<text x="${x(t)}" y="${base + 22}" text-anchor="${t === Y0 ? "start" : "middle"}">${t}</text>`;
+    }
+    s += `<text x="${W}" y="${base + 22}" text-anchor="end">1914</text>`;
+    s += `<g class="mk" id="ruler-mk"></g>`;
+    svg.innerHTML = s;
+    if (mark) place(false);
+  }
+  function place(animate) {
+    const g = $("ruler-mk"), W = $("ruler-svg").clientWidth;
+    if (!g) return;
+    const x = (v) => (Math.min(Math.max(v, Y0), Y1) - Y0) / (Y1 - Y0) * W;
+    const px = x(mark.pred), right = px > W - 60;
+    g.innerHTML = `<rect x="${x(mark.lo) - px}" y="-2" width="${Math.max(x(mark.hi) - x(mark.lo), 2)}" height="44" rx="2"/>
+      <line x1="0" x2="0" y1="-6" y2="44"/>
+      <text x="${right ? -7 : 7}" y="9" text-anchor="${right ? "end" : "start"}">${Math.round(mark.pred)}</text>`;
+    if (!animate) g.style.transition = "none";
+    g.style.transform = `translateX(${px}px)`;
+    g.getBoundingClientRect();
+    g.style.transition = "";
+    g.classList.add("on");
+  }
+  fetch("model/dataset.json?v=202612051520").then((r) => r.json())
+    .then((d) => { counts = { y: d.years, c: d.year_counts }; draw(); }).catch(() => draw());
+  let t; window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(draw, 100); });
+  draw();
+  return {
+    mark(name, m) {
+      mark = { pred: m.pred, lo: m.lo80, hi: m.hi80 };
+      $("ruler-cap").textContent = `Your text: ${name} estimates ${Math.round(m.pred)}, 80% range ${Math.floor(m.lo80)} to ${Math.ceil(m.hi80)}. Bars: dated manuscripts per year.`;
+      requestAnimationFrame(() => place(true));
+    },
+  };
+})();
+
+let model = null;
+(async () => {
+  setStatus("Loading models (about 24 MB, once)...");
+  try {
+    model = await PeirceEngine.init(async (name, kind) => {
+      const res = await fetch("model/" + name + "?v=202612051520");
+      if (!res.ok) throw new Error(name + ": HTTP " + res.status);
+      return kind === "json" ? res.json() : res.arrayBuffer();
+    });
+    $("go").disabled = false;
+    setStatus("Ready.");
+  } catch (err) {
+    setStatus("");
+    render({ error: "Could not load the models: " + err.message });
+  }
+})();
+
+function setStatus(s) { $("status").textContent = s; }
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const yr = (v) => Math.round(v);
+
+function render(r) {
+  const out = $("result");
+  if (r.error) { out.innerHTML = `<div class="note err">${esc(r.error)}</div>`; return; }
+  const names = Object.keys(r.models);
+  let html = `<div class="meta">${r.n_words.toLocaleString()} words, from ${esc(r.source)}${r.n_pages ? ` (${r.n_pages} page${r.n_pages === 1 ? "" : "s"})` : ""}</div>`;
+  html += r.warnings.map((w) => `<div class="note warn">${esc(w)}</div>`).join("");
+  html += chart(r, names);
+  html += `<div class="meta">Dot: estimate. Dark bar: 80% range. Light bar: 95% range.</div>`;
+  html += `<div class="cards">` + names.map((n) => card(n, r.models[n], n === r.best)).join("") +
+    (r.pending || []).map((n) => `<div class="card pending"><h3>${esc(n)}</h3><div class="desc">${esc(PeirceEngine.MODELS[n])}</div>
+      <div class="status">Running bge-base-en-v1.5...</div></div>`).join("") + `</div>`;
+  out.innerHTML = html;
+  const lead = r.best && r.models[r.best] ? r.best : names[0];
+  if (lead) Ruler.mark(lead, r.models[lead]);
+}
+
+function card(name, m, best) {
+  const cv = m.cv || {};
+  const cvLine = cv.MAE !== undefined
+    ? `CV: mean error ${cv.MAE.toFixed(1)} years, within ±5 years ${Math.round(cv.within_5y * 100)}%, 80% range covered ${Math.round(cv.coverage_80 * 100)}%`
+    : "";
+  return `<div class="card${best ? " best" : ""}">
+    <h3>${esc(name)}${best ? '<span class="badge">best in CV</span>' : ""}</h3>
+    <div class="desc">${esc(m.description)}</div>
+    <div class="year">${yr(m.pred)}</div>
+    <div class="ranges">
+      <div><span>80% range</span><span>${Math.floor(m.lo80)} to ${Math.ceil(m.hi80)}</span></div>
+      <div><span>95% range</span><span>${Math.floor(m.lo95)} to ${Math.ceil(m.hi95)}</span></div>
+    </div>
+    <div class="cv">${cvLine}</div>
+  </div>`;
+}
+
+function chart(r, names) {
+  const W = 800, left = 130, right = 20, rowH = 40, top = 10, H = top + names.length * rowH + 30;
+  const x0 = 1850, x1 = 1915;
+  const x = (v) => left + (v - x0) / (x1 - x0) * (W - left - right);
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Estimates and ranges per model">`;
+  for (let t = 1850; t <= 1910; t += 10) {
+    s += `<line x1="${x(t)}" x2="${x(t)}" y1="${top}" y2="${H - 24}" style="stroke:var(--border)"/>`;
+    s += `<text x="${x(t)}" y="${H - 8}" text-anchor="middle">${t}</text>`;
+  }
+  names.forEach((n, i) => {
+    const m = r.models[n], cy = top + i * rowH + rowH / 2;
+    s += `<text class="lbl" x="${left - 10}" y="${cy + 4}" text-anchor="end">${esc(n)}</text>`;
+    s += `<rect x="${x(m.lo95)}" y="${cy - 9}" width="${Math.max(x(m.hi95) - x(m.lo95), 1)}" height="18" rx="4" style="fill:var(--est);fill-opacity:.16"/>`;
+    s += `<rect x="${x(m.lo80)}" y="${cy - 9}" width="${Math.max(x(m.hi80) - x(m.lo80), 1)}" height="18" rx="4" style="fill:var(--est);fill-opacity:.38"/>`;
+    s += `<circle cx="${x(m.pred)}" cy="${cy}" r="6.5" style="fill:var(--est);stroke:var(--surface);stroke-width:2"><title>${n}: ${yr(m.pred)}</title></circle>`;
+  });
+  return s + `</svg>`;
+}
+</script>
+</body>
+</html>
