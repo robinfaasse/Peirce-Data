@@ -178,7 +178,12 @@
     h += `<div class="block"><h2>How the text was cleaned</h2>
       <p class="lead">The transcriptions are automatic (Google Gemini), mostly not proofread, and marked up with tags. <code>clean_data.py</code> runs five steps:</p>
       <ol>
-        <li><b>Remove deleted text.</b> Everything Peirce struck through (<code>[del]...[/del]</code>) is dropped, since it is not part of the final text.</li>
+        <li><b>Clean pages and apply Peirce's corrections.</b>
+          <ul>
+            <li>Pages where the AI transcriber wrote about the image instead of transcribing it ("The provided image is a blank page...", refusals, JSON output, its own reasoning) count as blank: about 1,070 pages. Intro lines like "Here is the diplomatic transcription:" are removed.</li>
+            <li>Modern archive text is removed: Houghton and Robin cover sheets, "Peirce Papers" and "MS Am 1632" stamps, the colour scale on the scans.</li>
+            <li>Struck-through text (<code>[del]...[/del]</code>) is dropped; inserted text (<code>[ins]...[/ins]</code>) is kept without its tags. So <code>[del]old[/del] [ins]new[/ins]</code> becomes "new". An insertion inside a deletion is dropped too; a deletion inside an insertion is dropped and the rest kept. Broken markup is repaired: a <code>[del]</code> that is never closed ends at the next tag or the end of its line.</li>
+          </ul></li>
         <li><b>Remove tags.</b> Page numbers (<code>[pn]</code>) and figure descriptions (<code>[fig]</code>) are removed with their content; all other tags (underline, gaps, ...) are removed but their text is kept.</li>
         <li><b>Combine pages.</b> Every manuscript becomes one text. Houghton's colour scans (iiif) and the 1966 microfilm cover the same pages, so only one is used: the source with the most non-empty pages, iiif when equal.</li>
         <li><b>Collect dates.</b> Every date estimate per source (Irvine, Houghton catalogue, Robin catalogue) is reduced to a start year, end year and midpoint.</li>

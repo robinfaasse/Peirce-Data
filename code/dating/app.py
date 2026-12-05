@@ -1,4 +1,4 @@
-"""Local web page: upload or paste a manuscript, get the three estimates.
+"""Local web page: upload or paste a manuscript, get the five estimates.
 
     python code/dating/app.py            # then open http://localhost:8000
     python code/dating/app.py --port 8080
@@ -38,6 +38,8 @@ DESCRIPTIONS = {
     "tfidf_ridge": "Word TF-IDF + ridge regression (content)",
     "style_gbm": "Function words, punctuation, sentence length + gradient boosting (style)",
     "hybrid_gbm": "Style features + 100 TF-IDF topics + gradient boosting (both)",
+    "bge_ridge": "bge-base-en-v1.5 embeddings (500-token chunks, averaged) + ridge regression (meaning)",
+    "bge_hybrid_gbm": "Style features + bge-base-en-v1.5 embeddings (100 components) + gradient boosting (both)",
 }
 
 
@@ -82,6 +84,9 @@ class App:
         self.models = {name: load_model(name) for name in MODELS}
         self.best = best_model()
         self.cv = cv_table()
+        if any(name.startswith("bge") for name in self.models):
+            from embeddings import _get_model
+            _get_model()          # load bge once now, not on the first request
         print(f"Loaded {len(self.models)} models in {time.time() - t0:.0f}s")
 
     def predict(self, payload):

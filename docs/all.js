@@ -6,7 +6,8 @@
   const $ = (id) => document.getElementById(id);
   const fmt = (n) => n.toLocaleString("en-US");
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const MODELS = { hybrid_gbm: "hybrid_gbm (best)", tfidf_ridge: "tfidf_ridge", style_gbm: "style_gbm" };
+  const MODELS = { hybrid_gbm: "hybrid_gbm (best)", tfidf_ridge: "tfidf_ridge", style_gbm: "style_gbm",
+                   bge_ridge: "bge_ridge", bge_hybrid_gbm: "bge_hybrid_gbm" };
   const WHICH = { both: "Dated and undated", dated: "Dated only", undated: "Undated only" };
   const Y0 = 1850, Y1 = 1915;
 

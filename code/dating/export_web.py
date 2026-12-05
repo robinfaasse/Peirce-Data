@@ -3,8 +3,12 @@
     python code/dating/export_web.py
 
 Writes docs/model/: the shared TF-IDF vocabulary and idf, the ridge
-coefficients, the SVD topic matrix (float16), both gradient-boosting
-ensembles as plain arrays, and the conformal interval half-widths.
+coefficients, the SVD topic matrix (float16), the gradient-boosting
+ensembles as plain arrays, the bge ridge coefficients and PCA (bge.json,
+bge_pca.f32), and the conformal interval half-widths. The bge network itself
+is not exported: the page runs the ONNX version of BAAI/bge-base-en-v1.5
+with transformers.js. With --check it also writes results/web_check.json
+(20 manuscripts with Python estimates and bge vectors) for check_web.mjs.
 docs/index.html then does everything in JavaScript: no server, no Python.
 
 Differences from predict.py, all small:
@@ -29,6 +33,8 @@ from features import FUNCTION_WORDS, MAX_WORDS, PUNCTUATION, style_vector  # noq
 from train_evaluate import LEVELS, MODEL_DIR, RESULTS  # noqa: E402
 
 OUT = os.path.join(HERE, "..", "..", "docs", "model")
+DATA_COMMIT = "5c4bcedccbd21af53e9fc337439f5dc4011131fd"
+NAMES = ("tfidf_ridge", "style_gbm", "hybrid_gbm", "bge_ridge", "bge_hybrid_gbm")
 
 
 def load(name):
@@ -114,7 +120,7 @@ def dataset_stats():
 
 
 def all_manuscripts():
-    """Every Peirce manuscript with its catalogue date, the three models'
+    """Every Peirce manuscript with its catalogue date, the five models'
     estimates and a 2D map of the features, for the All manuscripts tab.
 
     Dated training manuscripts get their out-of-fold CV estimate (the model
@@ -134,7 +140,7 @@ def all_manuscripts():
     oof = pd.read_csv(os.path.join(RESULTS, "cv_predictions.csv")).set_index("folder")
 
     preds = {}
-    for name in ("tfidf_ridge", "style_gbm", "hybrid_gbm"):
+    for name in NAMES:
         mapie = joblib.load(os.path.join(MODEL_DIR, f"{name}.joblib"))
         p = mapie_predict(mapie, X)
         cols = {"pred": f"{name}_pred", "lo80": f"{name}_lo80", "hi80": f"{name}_hi80"}
@@ -160,7 +166,7 @@ def all_manuscripts():
             "src": r["source_used"], "dated": bool(r["has_date"]), "train": bool(r["train"]),
             "xy": [round(float(xy[i, 0]), 2), round(float(xy[i, 1]), 2)],
             "m": {name: [round(float(preds[(name, k)][i]), 1) for k in ("pred", "lo80", "hi80")]
-                  for name in ("tfidf_ridge", "style_gbm", "hybrid_gbm")},
+                  for name in NAMES},
         }
         if r["has_date"]:
             row["date"] = [round(float(r["target"]), 1), int(r["date_low"]), int(r["date_high"])]
@@ -177,8 +183,13 @@ def manuscript_pages():
     from data import DATA, load as load_data
 
     root = os.path.join(HERE, "..", "..")
-    sha = subprocess.run(["git", "log", "-1", "--format=%H", "--", "data/manuscripts"],
-                         cwd=root, capture_output=True, text=True).stdout.strip()
+    try:
+        sha = subprocess.run(["git", "log", "-1", "--format=%H", "--", "data/manuscripts"],
+                             cwd=root, capture_output=True, text=True).stdout.strip()
+    except OSError:
+        sha = ""
+    if not sha:   # not a git checkout (e.g. a local copy): the commit that added the data
+        sha = DATA_COMMIT
     with open(os.path.join(DATA, "collection_metadata.json"), encoding="utf-8") as f:
         meta = json.load(f)
     records = meta if isinstance(meta, list) else meta["records"]
@@ -201,6 +212,26 @@ def manuscript_pages():
     return {"raw_base": f"https://raw.githubusercontent.com/robinfaasse/Peirce-Data/{sha}/data/manuscripts/",
             "tree_base": f"https://github.com/robinfaasse/Peirce-Data/tree/{sha}/data/manuscripts/",
             "manuscripts": out}
+
+
+def write_check(n=20):
+    """20 training manuscripts: text, Python estimates of the final models
+    (single_estimator_) and the bge vector, for check_web.mjs."""
+    from data import load as load_data, model_input
+    from embeddings import embed
+    df = load_data()
+    df = df[df["train"]].sample(n, random_state=0).reset_index(drop=True)
+    X = model_input(df)
+    rows = [{"id": f, "text": t} for f, t in zip(df["folder"], df["text"])]
+    vectors = embed(X["text"].tolist())
+    for name in NAMES:
+        est = load(name).estimator_.single_estimator_
+        for r, p in zip(rows, est.predict(X)):
+            r.setdefault("py", {})[name] = float(p)
+    for r, v in zip(rows, vectors):
+        r["bge"] = [round(float(x), 6) for x in v]
+    with open(os.path.join(RESULTS, "web_check.json"), "w", encoding="utf-8") as f:
+        json.dump(rows, f, ensure_ascii=False)
 
 
 def main():
@@ -232,6 +263,21 @@ def main():
         with open(os.path.join(OUT, f"{name}.json"), "w") as f:
             json.dump(export_gbm(model.named_steps["gbm"]), f, separators=(",", ":"))
 
+    # bge models: ridge on the 768-d vector; PCA (100) + style -> GBM.
+    bge_ridge_m, bge_hybrid_m = load("bge_ridge"), load("bge_hybrid_gbm")
+    bge_ridge = bge_ridge_m.estimator_.single_estimator_.named_steps["ridge"]
+    bge_hybrid = bge_hybrid_m.estimator_.single_estimator_
+    pca = bge_hybrid.named_steps["features"].transformer_list[1][1].named_steps["pca"]
+    assert not pca.whiten
+    pca.components_.astype("<f4").tofile(os.path.join(OUT, "bge_pca.f32"))
+    with open(os.path.join(OUT, "bge.json"), "w") as f:
+        json.dump({"dim": int(pca.components_.shape[1]), "n_components": int(pca.components_.shape[0]),
+                   "ridge_coef": [float(x) for x in bge_ridge.coef_],
+                   "ridge_intercept": float(bge_ridge.intercept_),
+                   "pca_mean": [float(x) for x in pca.mean_]}, f, separators=(",", ":"))
+    with open(os.path.join(OUT, "bge_hybrid_gbm.json"), "w") as f:
+        json.dump(export_gbm(bge_hybrid.named_steps["gbm"]), f, separators=(",", ":"))
+
     metrics = pd.read_csv(os.path.join(RESULTS, "cv_metrics.csv"), index_col="model")
     meta = {
         "max_words": MAX_WORDS,
@@ -242,13 +288,16 @@ def main():
         "n_topics": int(svd.components_.shape[0]),
         "ridge_intercept": float(ridge.named_steps["ridge"].intercept_),
         "half_widths": {"tfidf_ridge": half_widths(ridge_m), "style_gbm": half_widths(style_m),
-                        "hybrid_gbm": half_widths(hybrid_m)},
+                        "hybrid_gbm": half_widths(hybrid_m), "bge_ridge": half_widths(bge_ridge_m),
+                        "bge_hybrid_gbm": half_widths(bge_hybrid_m)},
         "cv": {m: {k: round(float(v), 3) for k, v in metrics.loc[m].items() if pd.notna(v)}
                for m in metrics.index},
         "best": open(os.path.join(MODEL_DIR, "best_model.txt")).read().strip(),
     }
     with open(os.path.join(OUT, "meta.json"), "w") as f:
         json.dump(meta, f, indent=1)
+    if "--check" in sys.argv:
+        write_check()
     for name in sorted(os.listdir(OUT)):
         print(f"{name:20s} {os.path.getsize(os.path.join(OUT, name)) / 1e6:6.1f} MB")
     print(json.dumps(meta["half_widths"]))

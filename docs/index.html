@@ -54,6 +54,8 @@ textarea { width: 100%; min-height: 220px; resize: vertical; padding: 12px; font
 .chart .lbl { fill: var(--text); font-size: 13px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+.opt { font-size: .85rem; color: var(--muted); margin-left: 12px; }
+.card.pending { opacity: .6; }
 .card.best { border-color: var(--best); }
 .card h3 { margin: 0; font-size: 1rem; font-family: ui-monospace, Menlo, monospace; }
 .badge { display: inline-block; font-size: .72rem; color: var(--best); border: 1px solid var(--best);
@@ -134,7 +136,7 @@ svg.viz .zbox { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); s
   </nav>
 
   <section id="view-estimate">
-  <p class="sub">Upload or paste a manuscript to get the year estimate from each of the three models, with an 80% and a 95% range. Everything runs in your browser: your text is not sent anywhere.</p>
+  <p class="sub">Upload or paste a manuscript to get the year estimate from each of the five models, with an 80% and a 95% range. Everything runs in your browser: your text is not sent anywhere.</p>
 
   <div class="panel">
     <div class="tabs" role="tablist">
@@ -164,6 +166,7 @@ svg.viz .zbox { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); s
 
     <div class="actions">
       <button class="go" id="go" disabled>Estimate date</button>
+      <label class="opt"><input type="checkbox" id="use-bge" checked> Include the two bge models (first time: downloads bge-base-en-v1.5, about 440 MB, then cached by your browser)</label>
       <span class="status" id="status"></span>
     </div>
   </div>
@@ -194,9 +197,9 @@ svg.viz .zbox { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); s
   </footer>
 </main>
 
-<script src="engine.js?v=202611271009"></script>
-<script src="dataset.js?v=202611271009"></script>
-<script src="all.js?v=202611271009"></script>
+<script src="engine.js?v=202612051500"></script>
+<script src="dataset.js?v=202612051500"></script>
+<script src="all.js?v=202612051500"></script>
 <script>
 const state = { tab: "paste", files: [], folder: [] };
 const $ = (id) => document.getElementById(id);
@@ -250,9 +253,25 @@ $("go").addEventListener("click", async () => {
     const models = PeirceEngine.predict(model, text);
     const warnings = [];
     if (nWords < 300) warnings.push("Short text (under 300 words): in cross-validation the 80% range covered the true date only 54-73% of the time for texts this short.");
-    const mean = Object.values(models).reduce((a, m) => a + m.pred, 0) / 3;
-    if (mean < 1885) warnings.push("Estimate before 1885: the models pull early manuscripts towards the 1890s, so the real date may be earlier and outside the range.");
-    render({ n_words: nWords, source, n_pages: nPages, best: model.meta.best, models, warnings });
+    const result = { n_words: nWords, source, n_pages: nPages, best: model.meta.best, models, warnings };
+    const finish = () => {
+      const preds = Object.values(result.models).map((m) => m.pred);
+      const early = "Estimate before 1885: the models pull early manuscripts towards the 1890s, so the real date may be earlier and outside the range.";
+      if (preds.reduce((a, b) => a + b, 0) / preds.length < 1885 && !warnings.includes(early)) warnings.push(early);
+      render(result);
+    };
+    finish();
+    if ($("use-bge").checked) {
+      result.pending = PeirceEngine.BGE_MODELS;
+      render(result);
+      try {
+        Object.assign(result.models, await PeirceEngine.predictBge(model, text, setStatus));
+      } catch (err) {
+        warnings.push("The bge models could not run in this browser: " + err.message);
+      }
+      result.pending = null;
+      finish();
+    }
   } catch (err) {
     render({ error: "Something went wrong: " + err.message });
   } finally {
@@ -263,7 +282,7 @@ $("go").addEventListener("click", async () => {
 
 let model = null;
 (async () => {
-  setStatus("Loading models (about 23 MB, once)...");
+  setStatus("Loading models (about 24 MB, once)...");
   try {
     model = await PeirceEngine.init(async (name, kind) => {
       const res = await fetch("model/" + name);
@@ -290,7 +309,9 @@ function render(r) {
   html += r.warnings.map((w) => `<div class="note warn">${esc(w)}</div>`).join("");
   html += chart(r, names);
   html += `<div class="meta">Dot: estimate. Dark bar: 80% range. Light bar: 95% range.</div>`;
-  html += `<div class="cards">` + names.map((n) => card(n, r.models[n], n === r.best)).join("") + `</div>`;
+  html += `<div class="cards">` + names.map((n) => card(n, r.models[n], n === r.best)).join("") +
+    (r.pending || []).map((n) => `<div class="card pending"><h3>${esc(n)}</h3><div class="desc">${esc(PeirceEngine.MODELS[n])}</div>
+      <div class="status">Running bge-base-en-v1.5...</div></div>`).join("") + `</div>`;
   out.innerHTML = html;
 }
 
@@ -312,7 +333,7 @@ function card(name, m, best) {
 }
 
 function chart(r, names) {
-  const W = 800, left = 110, right = 20, rowH = 40, top = 10, H = top + names.length * rowH + 30;
+  const W = 800, left = 130, right = 20, rowH = 40, top = 10, H = top + names.length * rowH + 30;
   const x0 = 1850, x1 = 1915;
   const x = (v) => left + (v - x0) / (x1 - x0) * (W - left - right);
   let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Estimates and ranges per model">`;

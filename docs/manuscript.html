@@ -56,7 +56,7 @@ h1 { font-size: 1.5rem; margin: 10px 0 2px; overflow-wrap: anywhere; }
   <a class="back" href="index.html#all">&larr; All manuscripts</a>
   <div id="app"><p class="status">Loading...</p></div>
 </main>
-<script src="engine.js?v=202611261458"></script>
+<script src="engine.js?v=202612051500"></script>
 <script>
 (async function () {
   "use strict";
@@ -93,7 +93,7 @@ h1 { font-size: 1.5rem; margin: 10px 0 2px; overflow-wrap: anywhere; }
   const sources = ["iiif", "microfilm"].filter((s) => info[s] && info[s].length);
   let h = `<h1>${esc(ms.title)}</h1>
     <div class="meta">${esc(info.full || ms.id)} · ${esc(ms.id)} · ${esc(ms.cat)} · ${fmt(ms.words)} words</div>
-    <div class="panel"><h2>Date</h2><div class="dates">${catDate}${est("hybrid_gbm")}${est("tfidf_ridge")}${est("style_gbm")}</div></div>
+    <div class="panel"><h2>Date</h2><div class="dates">${catDate}${["hybrid_gbm", "tfidf_ridge", "style_gbm", "bge_ridge", "bge_hybrid_gbm"].filter((n) => ms.m[n]).map(est).join("")}</div></div>
     <div class="panel"><h2>Open elsewhere</h2><div class="links">
       ${info.scan ? `<a href="${esc(info.scan)}" target="_blank" rel="noopener">Colour scans at Harvard (Houghton) &#8599;</a>` : ""}
       <a href="${esc(pages.tree_base + ms.id)}" target="_blank" rel="noopener">Transcription files on GitHub &#8599;</a>

@@ -15,8 +15,8 @@ Give one manuscript; get a point estimate and an 80% and a 95% interval.
     # all undated manuscripts at once -> results/undated_predictions.csv
     python code/dating/predict.py --undated
 
-Options: --model tfidf_ridge|style_gbm|hybrid_gbm (default: the best model in
-cross-validation, see models/best_model.txt), --all-models to show all three.
+Options: --model tfidf_ridge|style_gbm|hybrid_gbm|bge_ridge|bge_hybrid_gbm (default: the best model in
+cross-validation, see models/best_model.txt), --all-models to show all five.
 
 The models must be trained first: python code/dating/train_evaluate.py
 """
@@ -110,7 +110,7 @@ def main():
     parser.add_argument("--id", help="folder name or Robin number in manuscripts_dataset.csv")
     parser.add_argument("--undated", action="store_true", help="predict all undated manuscripts")
     parser.add_argument("--model", choices=list(MODELS), help="model to use")
-    parser.add_argument("--all-models", action="store_true", help="show all three models")
+    parser.add_argument("--all-models", action="store_true", help="show all five models")
     args = parser.parse_args()
 
     names = list(MODELS) if args.all_models else [args.model or best_model()]

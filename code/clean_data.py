@@ -3,7 +3,10 @@
 Steps, in this order (each step reads the output of the step before):
 
   1. remove_deleted_text  manuscripts/          -> manuscripts_no_del/
-                          drop text Peirce struck through ([del]...[/del])
+                          drop pages/lines the AI transcriber wrote and
+                          modern archive text (options 1-2 below); apply
+                          Peirce's corrections: [del] text goes, [ins] text
+                          stays (full rule at "Step 1" below)
   2. remove_tags          manuscripts_no_del/   -> manuscripts_clean/
                           drop [pn] and [fig] with content, all other tags
                           without their content
@@ -50,6 +53,13 @@ FOLDER = _default_folder()
 # not want the model to see dates Peirce wrote himself.
 DROP_WITH_CONTENT = ["pn", "fig"]
 
+# Extra cleaning options (see the README, "Cleaning rules"). Each can be
+# switched off here; predict.py and the web page follow these settings.
+DROP_TRANSCRIBER_NOTES = True   # 1. pages/lines the AI transcriber wrote itself
+DROP_ARCHIVE_TEXT = True        # 2. Houghton/Robin cover sheets, stamps, colour scale
+JOIN_HYPHENATED = False         # 3. "some-\nthing" -> "something"
+MATH_PLACEHOLDER = False        # 4. every LaTeX formula -> the word "mathexpr"
+
 PAGE_SEPARATOR = "\n\n"
 
 # Date sources in collection_metadata.json and their column prefix (step 4).
@@ -85,33 +95,205 @@ def transform_txt_files(input_dir, output_dir, func):
 
 
 # --------------------------------------------------------------------------
-# Step 1: remove deleted text
+# Step 1: page-level cleaning and Peirce's own corrections ([del] / [ins])
 # --------------------------------------------------------------------------
+#
+# Rule for deletions and insertions (Peirce correcting himself):
+#
+#   [del]X[/del]          X is removed (Peirce struck it through).
+#   [ins]Y[/ins]          Y is kept, only the tags go (Peirce added it).
+#   [del]X[/del] [ins]Y[/ins]
+#                         the usual "X replaced by Y": X goes, Y stays.
+#   nesting               anything inside a deletion goes, also an insertion
+#                         inside it ([del]a [ins]b[/ins][/del] -> nothing);
+#                         a deletion inside an insertion goes, the rest of the
+#                         insertion stays ([ins]a [del]b[/del] c[/ins] -> a c).
+#   HTML / markdown drift <del>, <s>, <strike> and ~~X~~ count as [del];
+#                         <ins> counts as [ins].
+#   broken markup         (the transcriptions are machine drafts)
+#     - a closing tag of the wrong kind on the same line closes the open tag
+#       ([del]but one[/ins] -> deleted);
+#     - a closing tag that crosses another ([del]a [ins]b[/del] c[/ins]) also
+#       closes the tags opened inside it;
+#     - a closing tag with nothing open is ignored;
+#     - a [del] that is never closed ends at the next [del]/[ins] tag or at the
+#       end of its line, whichever comes first ([del]the [ins]his[/ins] ->
+#       "his"). Without this, one missing [/del] would wipe out the rest of
+#       the page.
 
-# [del]...[/del], also the HTML spelling <del>...</del>; non-greedy, may span lines.
-DEL_PATTERN = re.compile(r"\[del\].*?\[/del\]|<del>.*?</del>", re.IGNORECASE | re.DOTALL)
+DELINS_TAG = re.compile(
+    r"\[(/?)(del|ins)\]|<(/?)(del|ins|s|strike)>|(~~)", re.IGNORECASE)
 
 
-def remove_deleted(text):
-    # Repeat so nested deletions ([del]a [del]b[/del] c[/del]) are removed too.
-    while True:
-        new_text = DEL_PATTERN.sub("", text)
-        if new_text == text:
-            break
-        text = new_text
+def _delins_events(text):
+    """(start, end, kind, is_close) for every del/ins tag, ~~ pairs on one line
+    turned into open/close."""
+    events, tilde_open = [], None
+    for m in DELINS_TAG.finditer(text):
+        if m.group(5):                                   # ~~ markdown
+            if tilde_open is not None and "\n" not in text[tilde_open[1]:m.start()]:
+                events.append((tilde_open[0], tilde_open[1], "del", False))
+                events.append((m.start(), m.end(), "del", True))
+                tilde_open = None
+            else:
+                tilde_open = (m.start(), m.end())
+            continue
+        close = m.group(1) if m.group(2) else m.group(3)
+        kind = (m.group(2) or m.group(4)).lower()
+        kind = "ins" if kind == "ins" else "del"
+        events.append((m.start(), m.end(), kind, bool(close)))
+    return events
+
+
+def resolve_del_ins(text):
+    """Apply the rule above: drop deleted text, keep inserted text, drop the tags."""
+    events = _delins_events(text)
+    if not events:
+        return text
+    spans = []          # (start, end) of every deletion, tags included
+    stack = []          # open tags: (event index, kind)
+    for i, (s, e, kind, close) in enumerate(events):
+        if not close:
+            stack.append((i, kind))
+            continue
+        if not stack:
+            continue                                        # stray closing tag
+        if stack[-1][1] == kind:
+            to_close = [stack.pop()]
+        elif any(k == kind for _, k in stack):              # crossed tags
+            to_close = []
+            while True:
+                to_close.append(stack.pop())
+                if to_close[-1][1] == kind:
+                    break
+        elif "\n" not in text[events[stack[-1][0]][1]:s]:   # wrong kind, same line
+            to_close = [stack.pop()]
+        else:
+            continue
+        for j, k in to_close:
+            if k == "del":
+                spans.append((events[j][0], e))
+    for j, k in stack:                                      # never closed
+        if k != "del":
+            continue
+        start, after = events[j][0], events[j][1]
+        later = [ev[0] for ev in events[j + 1:]]
+        nl = text.find("\n", after)
+        candidates = later[:1] + ([nl] if nl != -1 else []) + [len(text)]
+        spans.append((start, min(candidates)))
+
+    keep = bytearray(b"\x01") * len(text)
+    for s, e in spans:
+        keep[s:e] = b"\x00" * (e - s)
+    for s, e, _, _ in events:                               # all del/ins tags go
+        keep[s:e] = b"\x00" * (e - s)
+    out = "".join(ch for ch, k in zip(text, keep) if k)
     # Tidy the gaps left behind: double spaces and a space before punctuation.
-    text = re.sub(r"[ \t]{2,}", " ", text)
-    text = re.sub(r" +([.,;:!?])", r"\1", text)
-    return text
+    out = re.sub(r"[ \t]{2,}", " ", out)
+    out = re.sub(r" +([.,;:!?])", r"\1", out)
+    return out
+
+
+# Option 1: text written by the AI transcriber, not by Peirce. Such a page is
+# treated as blank.
+TRANSCRIBER_JSON = re.compile(
+    r'^\s*(```json\s*)?\[\s*\{\s*"(point|box_2d|label|text_content)"', re.DOTALL)
+TRANSCRIBER_REASONING = re.compile(
+    r"^\s*The user wants|\*\*Analysis of the image|According to the instructions, I"
+    r"|Based on the instructions|Output ONLY the transcription", re.IGNORECASE)
+TRANSCRIBER_BLANK = re.compile(
+    r"\b(image|page|sheet|scan|photo\w*|cover|document)\b[^\n]{0,250}?"
+    r"\b(no|not contain any|without any?)\b[^\n]{0,150}?"
+    r"\b(text|writing|handwriting|markings?|figures?|content)\b", re.IGNORECASE)
+TRANSCRIBER_WORD = re.compile(r"\btranscri(be|ption)\b|\bblank\b", re.IGNORECASE)
+# The transcriber refusing or apologising: "I can't see any text ...",
+# "I'm unable to transcribe ...", "No text to transcribe.", "[blank page]".
+TRANSCRIBER_REFUSAL = re.compile(
+    r"^\s*(I'm|I am|I can't|I cannot|I did not|I didn't|I see no|No text|Sorry)\b"
+    r"|^\s*\[blank page\]\s*$|^\s*\{\s*\"transcription\"\s*:\s*\"\"\s*\}\s*$",
+    re.IGNORECASE)
+# A short page that only talks about the image: blank, bleed-through, scale.
+TRANSCRIBER_SHORT = re.compile(
+    r"\b(transcri\w*|bleed-through|ghosting|calibration scale)\b", re.IGNORECASE)
+TRANSCRIBER_NEGATION = re.compile(
+    r"\b(no|not|n't|unable|impossible|blank|only)\b", re.IGNORECASE)
+# Lines that introduce a transcription ("Based on the provided image, here is
+# the diplomatic transcription ...:").
+TRANSCRIBER_LINE = re.compile(
+    r"^[^\n]{0,400}\b(diplomatic transcription|here is the transcription"
+    r"|The transcription of the (handwritten |manuscript )+page"
+    r"|transcription is as follows|following transcription|I have transcribed"
+    r"|to be transcribed with|I will provide an empty)\b[^\n]{0,200}$"
+    r"|^\s*(I transcribe this handwritten manuscript page:?|```\s*transcription)\s*$",
+    re.IGNORECASE | re.MULTILINE)
+# {"transcription": "..."}: keep only the transcription itself.
+TRANSCRIBER_JSON_TEXT = re.compile(r'^\s*\{\s*"transcription"\s*:\s*(".*")\s*\}\s*$', re.DOTALL)
+
+
+def is_transcriber_note(page):
+    if TRANSCRIBER_JSON.search(page) or TRANSCRIBER_REASONING.search(page):
+        return True
+    if (TRANSCRIBER_REFUSAL.search(page) and len(page.strip()) < 1000
+            and re.search(r"\btranscri|\btext\b|blank page|\"transcription\"", page, re.I)):
+        return True
+    if TRANSCRIBER_BLANK.search(page[:400]) and TRANSCRIBER_WORD.search(page[:600]):
+        return True
+    return (len(page.strip()) < 600 and TRANSCRIBER_SHORT.search(page)
+            and TRANSCRIBER_NEGATION.search(page))
+
+
+def drop_transcriber_text(page):
+    """Option 1 for one page: '' for a transcriber note, else the page without
+    the transcriber's own lines."""
+    m = TRANSCRIBER_JSON_TEXT.match(page)
+    if m:
+        try:
+            page = json.loads(m.group(1))
+        except ValueError:
+            pass
+    if TRANSCRIBER_JSON.search(page) or TRANSCRIBER_REASONING.search(page):
+        return ""
+    page = TRANSCRIBER_LINE.sub("", page)
+    page = re.sub(r'\{\s*"transcription"\s*:\s*""\s*\}|^\s*(This|The) page is blank\.[^\n]{0,200}$', "",
+                  page, flags=re.MULTILINE)
+    return "" if is_transcriber_note(page) else page
+
+
+# Option 2: modern archive text (Houghton/Robin cover sheets and stamps, the
+# colour calibration scale of the scans).
+ARCHIVE_PAGE = re.compile(
+    r"When editing of Peirce's papers|Richard\s+Robin|"
+    r"Modern Books and Manuscripts Department", re.IGNORECASE)
+ARCHIVE_LINE = re.compile(
+    r"^[ \t]*(\[marginalia\])?[ \t]*("
+    r"(Charles[ \t]+(Sanders[ \t]+|S\.[ \t]*)?)?Peirce[ \t]+Papers\b[^\n]*"
+    r"|MS[ \t]+Am[ \t]+1632[^\n]*|CSP[ \t]*#[^\n]*"
+    r"|Harvard Library Imaging Services[^\n]*|Lab D50[^\n]*"
+    r"|CM([ \t]+\d+){3,}[^\n]*|(-?\d+/-?\d+/-?\d+[ \t]*){2,}"
+    r")[ \t]*(\[/marginalia\])?[ \t]*$", re.IGNORECASE | re.MULTILINE)
+
+
+def clean_page_raw(text):
+    """Step 1 for one page: options 1-2, then the [del]/[ins] rule."""
+    # Zero-width spaces and BOMs are invisible; a page of only these is blank.
+    text = text.replace("\u200b", "").replace("\ufeff", "")
+    if DROP_TRANSCRIBER_NOTES:
+        text = drop_transcriber_text(text)
+    if DROP_ARCHIVE_TEXT:
+        if ARCHIVE_PAGE.search(text):
+            return ""
+        text = ARCHIVE_LINE.sub("", text)
+    return resolve_del_ins(text)
+
+
+# Kept under the old name: predict.py and app.py import it.
+remove_deleted = clean_page_raw
 
 
 def step_remove_deleted_text(folder):
-    results = transform_txt_files(os.path.join(folder, "manuscripts"),
-                                  os.path.join(folder, "manuscripts_no_del"),
-                                  remove_deleted)
-    unclosed = [p for p, text in results if "[del]" in text.lower()]
-    if unclosed:
-        print(f"Warning: {len(unclosed)} files have a [del] without [/del], e.g. {unclosed[0]}")
+    transform_txt_files(os.path.join(folder, "manuscripts"),
+                        os.path.join(folder, "manuscripts_no_del"),
+                        clean_page_raw)
 
 
 # --------------------------------------------------------------------------
@@ -126,10 +308,50 @@ ANY_TAG = re.compile(r"\[/?[A-Za-z]+\]|</?[A-Za-z]+>")   # [u], [/u], <u>, </u>,
 CODE_FENCE = re.compile(r"^```[a-z]*\s*$", re.MULTILINE)
 
 
+# Option 3: words split over a line end. Compounds with these prefixes keep
+# their hyphen ("self-\nconscious" -> "self-conscious").
+HYPHEN_BREAK = re.compile(r"\b([A-Za-z]+)-[ \t]*\n[ \t]*([a-z])")
+KEEP_HYPHEN = {"self", "non", "quasi", "semi", "well", "ill", "anti", "pseudo",
+               "co", "ex", "half", "so", "sub", "super", "ultra", "counter"}
+
+
+def join_hyphenated(text):
+    def repl(m):
+        sep = "-" if m.group(1).lower() in KEEP_HYPHEN else ""
+        return m.group(1) + sep + m.group(2)
+    return HYPHEN_BREAK.sub(repl, text)
+
+
+# Option 4: mathematics written as LaTeX. A formula becomes one placeholder
+# word, so its LaTeX commands do not flood the vocabulary (and the 500-token
+# chunks of bge) while "there is math here" stays visible to the models.
+MATH_WORD = " mathexpr "
+MATH_BLOCK = re.compile(
+    r"\[(math|tex|formula)\](?:(?!\[\1\]).){0,5000}?\[/\1\]"
+    r"|<(math|tex)>(?:(?!<\2>).){0,5000}?</\2>"
+    r"|\$\$[^$]{1,3000}?\$\$|\\\[.{1,1000}?\\\]|\\\(.{1,300}?\\\)",
+    re.IGNORECASE | re.DOTALL)
+# Inline $...$ only when it looks like LaTeX, so "$300. in cash ... $300." stays.
+MATH_INLINE = re.compile(r"\$(?!\s)([^$\n]{1,300}?)\$")
+LATEX_HINT = re.compile(r"[\\^_{}=<>]|^[A-Za-z0-9'+\-]{1,3}$")
+LATEX_COMMAND = re.compile(r"\\[A-Za-z]+\*?")
+
+
+def replace_math(text):
+    text = MATH_BLOCK.sub(MATH_WORD, text)
+    text = MATH_INLINE.sub(lambda m: MATH_WORD if LATEX_HINT.search(m.group(1))
+                           else m.group(0), text)
+    return LATEX_COMMAND.sub(" ", text)       # stray commands outside $...$
+
+
 def remove_tags(text):
     text = DROP_BLOCK.sub(" ", text)
+    if MATH_PLACEHOLDER:
+        text = replace_math(text)
     text = CODE_FENCE.sub("", text)
     text = ANY_TAG.sub("", text)
+    if JOIN_HYPHENATED:
+        text = join_hyphenated(text)
     text = re.sub(r"[ \t]{2,}", " ", text)          # double spaces
     text = re.sub(r" +([.,;:!?])", r"\1", text)     # space before punctuation
     text = re.sub(r"[ \t]+\n", "\n", text)          # trailing spaces

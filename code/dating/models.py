@@ -1,4 +1,4 @@
-"""The three dating models. Each is an sklearn Pipeline that takes the
+"""The five dating models. Each is an sklearn Pipeline that takes the
 DataFrame from data.model_input() (one 'text' column) and predicts a year.
 
 1. tfidf_ridge   word TF-IDF (1-2 grams) + ridge regression.
@@ -9,14 +9,24 @@ DataFrame from data.model_input() (one 'text' column) and predicts a year.
 3. hybrid_gbm    stylometric features + 100 latent topics (SVD of the word
                  TF-IDF) + gradient boosting. Style and content together, with
                  the content squeezed into a few dimensions.
+4. bge_ridge     BAAI/bge-base-en-v1.5 document embeddings (500-token chunks,
+                 averaged; see embeddings.py) + ridge regression, penalty
+                 chosen inside the training data (RidgeCV).
+                 What the text means, as a pretrained language model sees it.
+5. bge_hybrid_gbm
+                 stylometric features + the bge embedding reduced to 100
+                 principal components + gradient boosting. Like hybrid_gbm,
+                 with bge in place of the TF-IDF topics.
 """
-from sklearn.decomposition import TruncatedSVD
+import numpy as np
+from sklearn.decomposition import PCA, TruncatedSVD
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.linear_model import Ridge
+from sklearn.linear_model import Ridge, RidgeCV
 from sklearn.pipeline import FeatureUnion, Pipeline
 from sklearn.preprocessing import FunctionTransformer
 
+from embeddings import BgeEmbeddings
 from features import StyleFeatures, texts_of
 
 RANDOM_STATE = 0
@@ -62,4 +72,25 @@ def hybrid_gbm():
     ])
 
 
-MODELS = {"tfidf_ridge": tfidf_ridge, "style_gbm": style_gbm, "hybrid_gbm": hybrid_gbm}
+def bge_ridge():
+    # Embeddings are L2-normalised already; RidgeCV picks the penalty by
+    # efficient leave-one-out on the training part only.
+    return Pipeline([
+        ("bge", BgeEmbeddings()),
+        ("ridge", RidgeCV(alphas=np.logspace(-4, 2, 13))),
+    ])
+
+
+def bge_hybrid_gbm():
+    content = Pipeline([
+        ("bge", BgeEmbeddings()),
+        ("pca", PCA(n_components=100, random_state=RANDOM_STATE)),
+    ])
+    return Pipeline([
+        ("features", FeatureUnion([("style", StyleFeatures()), ("bge", content)])),
+        ("gbm", gbm()),
+    ])
+
+
+MODELS = {"tfidf_ridge": tfidf_ridge, "style_gbm": style_gbm, "hybrid_gbm": hybrid_gbm,
+          "bge_ridge": bge_ridge, "bge_hybrid_gbm": bge_hybrid_gbm}

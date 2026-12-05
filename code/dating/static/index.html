@@ -69,7 +69,7 @@ footer { color: var(--muted); font-size: .82rem; margin-top: 28px; }
 <body>
 <main>
   <h1>Peirce manuscript dating</h1>
-  <p class="sub">Upload or paste a manuscript to get the year estimate from each of the three models, with an 80% and a 95% range.</p>
+  <p class="sub">Upload or paste a manuscript to get the year estimate from each of the five models, with an 80% and a 95% range. The two bge models need a few seconds more per text.</p>
 
   <div class="panel">
     <div class="tabs" role="tablist">
@@ -200,7 +200,7 @@ function card(name, m, best) {
 }
 
 function chart(r, names) {
-  const W = 800, left = 110, right = 20, rowH = 40, top = 10, H = top + names.length * rowH + 30;
+  const W = 800, left = 130, right = 20, rowH = 40, top = 10, H = top + names.length * rowH + 30;
   const x0 = 1850, x1 = 1915;
   const x = (v) => left + (v - x0) / (x1 - x0) * (W - left - right);
   let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Estimates and ranges per model">`;

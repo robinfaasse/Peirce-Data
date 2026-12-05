@@ -1,4 +1,4 @@
-"""Train and compare the three dating models with grouped 5-fold CV.
+"""Train and compare the five dating models with grouped 5-fold CV.
 
 Usage (from the repo root, after python code/clean_data.py):
 
@@ -10,7 +10,9 @@ What it does
 1. Loads the dated Peirce manuscripts (data.load): MS-* only, sources agree
    to within 4 years. Target = mean of the source midpoints.
 2. Puts drafts of the same work in one group (features.draft_groups).
-3. Outer loop: 5-fold GroupKFold. For every fold each model is wrapped in a
+3. Outer loop: 5-fold GroupKFold, assigned ONCE (results/cv_folds.csv) and
+   shared by all models, so each fold tests every model on exactly the same
+   manuscripts. For every fold each model is wrapped in a
    MAPIE CrossConformalRegressor (CV+, itself with a grouped 5-fold split
    on the training part only), fitted on 4 folds, and asked for a point
    estimate plus 80% and 95% intervals on the held-out fold.
@@ -36,6 +38,7 @@ from sklearn.model_selection import GroupKFold
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import load, model_input  # noqa: E402
+from embeddings import embed  # noqa: E402
 from features import draft_groups  # noqa: E402
 from models import MODELS, RANDOM_STATE  # noqa: E402
 
@@ -107,15 +110,45 @@ def shrink_for_saving(obj, seen=None):
         shrink_for_saving(child, seen)
 
 
-def evaluate(df, X, y, groups):
+FOLDS_PATH = os.path.join(RESULTS, "cv_folds.csv")
+
+
+def fold_assignment(df, y, groups):
+    """One fold number per manuscript, used by EVERY model (and the baseline),
+    so all models are tested on exactly the same manuscripts in each fold.
+
+    Saved to results/cv_folds.csv. A later run reuses that file when it holds
+    the same manuscripts and still keeps every draft group in one fold, so
+    results of different runs (e.g. before and after a cleaning change) stay
+    comparable too. Otherwise a new grouped 5-fold split is made (fixed seed).
+    """
+    if os.path.exists(FOLDS_PATH):
+        old = pd.read_csv(FOLDS_PATH)
+        if sorted(old["folder"]) == sorted(df["folder"]):
+            folds = df["folder"].map(dict(zip(old["folder"], old["fold"]))).to_numpy()
+            per_group = pd.Series(folds).groupby(groups).nunique()
+            if (per_group == 1).all():
+                print(f"Reusing fold assignment from {FOLDS_PATH}")
+                return folds.astype(int)
+            print("Saved folds split a draft group; making a new fold assignment")
+        else:
+            print("Manuscripts changed since the saved folds; making a new fold assignment")
     outer = GroupKFold(n_splits=K, shuffle=True, random_state=RANDOM_STATE)
     folds = np.zeros(len(y), dtype=int)
+    for f, (_, te) in enumerate(outer.split(np.zeros(len(y)), y, groups)):
+        folds[te] = f
+    pd.DataFrame({"folder": df["folder"], "group": groups, "fold": folds}).to_csv(
+        FOLDS_PATH, index=False)
+    return folds
+
+
+def evaluate(df, X, y, groups, folds):
+    splits = [(np.where(folds != f)[0], np.where(folds == f)[0]) for f in range(K)]
     preds = {}
     for name in MODELS:
         parts = []
         t0 = time.time()
-        for f, (tr, te) in enumerate(outer.split(X, y, groups)):
-            folds[te] = f
+        for f, (tr, te) in enumerate(splits):
             cp = conformal(name).fit_conformalize(X.iloc[tr], y[tr], groups=groups[tr])
             p = predict(cp, X.iloc[te])
             p.index = te
@@ -125,10 +158,10 @@ def evaluate(df, X, y, groups):
 
     # Baseline from the proposal: always the median year of the training folds.
     base = np.zeros(len(y))
-    for tr, te in outer.split(X, y, groups):
+    for tr, te in splits:
         base[te] = np.median(y[tr])
     preds["baseline_median"] = pd.DataFrame({"pred": base})
-    return preds, folds
+    return preds
 
 
 def breakdowns(df, y, preds):
@@ -158,7 +191,12 @@ def breakdowns(df, y, preds):
 
 def plots(y, preds):
     names = list(MODELS)
-    fig, axes = plt.subplots(1, len(names), figsize=(5 * len(names), 5), sharey=True)
+    cols = 3
+    rows = -(-len(names) // cols)
+    fig, axes = plt.subplots(rows, cols, figsize=(5 * cols, 5 * rows), sharey=True)
+    axes = np.atleast_1d(axes).ravel()
+    for ax in axes[len(names):]:
+        ax.axis("off")
     for ax, name in zip(axes, names):
         p = preds[name]
         ax.errorbar(y, p["pred"], yerr=[p["pred"] - p["lo80"], p["hi80"] - p["pred"]],
@@ -167,7 +205,8 @@ def plots(y, preds):
         mae = np.abs(p["pred"] - y).mean()
         ax.set_title(f"{name} (MAE {mae:.1f} y)")
         ax.set_xlabel("catalogue date (target)")
-    axes[0].set_ylabel("predicted year (bars: 80% interval)")
+    for r in range(rows):
+        axes[r * cols].set_ylabel("predicted year (bars: 80% interval)")
     fig.tight_layout()
     fig.savefig(os.path.join(RESULTS, "predicted_vs_actual.png"), dpi=120)
     plt.close(fig)
@@ -205,7 +244,14 @@ def main():
     print(f"{len(df)} dated manuscripts, {len(set(groups))} draft groups "
           f"(largest {np.bincount(groups).max()})")
 
-    preds, folds = evaluate(df, X, y, groups)
+    folds = fold_assignment(df, y, groups)
+    print("Fold sizes:", np.bincount(folds).tolist())
+
+    # bge embeddings once for all texts (cached on disk), before the CV loop.
+    print("Embedding the texts with bge-base-en-v1.5 (cached after the first run)...")
+    embed(X["text"].tolist(), verbose=True)
+
+    preds = evaluate(df, X, y, groups, folds)
 
     table = pd.DataFrame({name: metrics(y, p) for name, p in preds.items()}).T
     table.index.name = "model"

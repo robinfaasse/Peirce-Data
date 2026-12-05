@@ -1,6 +1,6 @@
 # Dating models
 
-Three models that estimate the year a Peirce manuscript was written, each
+Five models that estimate the year a Peirce manuscript was written, each
 with an 80% and a 95% prediction interval (conformal prediction, MAPIE).
 
 ## Run
@@ -15,23 +15,10 @@ python code/dating/predict.py --undated        # all undated -> results/undated_
 python code/dating/app.py                      # web page on http://localhost:8000
 ```
 
-### Shareable web page (no server)
-
-`docs/` is a static version of the page that anyone can open with a link:
-`docs/engine.js` is a JavaScript port of the cleaning, the features and the
-three trained models, and `docs/model/` holds the exported models (~23 MB,
-written by `python code/dating/export_web.py`). Re-run the export after
-retraining. The JavaScript gives exactly the same estimates as the Python
-models fitted on all 914 manuscripts (checked on 250 manuscripts, also from
-raw folders). Ranges there are estimate plus or minus the conformal quantile
-of the out-of-fold errors, so they can differ by about a year from the CV+
-ranges of `predict.py`. Host it with GitHub Pages (Settings > Pages > branch,
-folder `/docs`).
-
-### Local web page
+### Web page
 
 `app.py` starts a small local server (standard library only) that loads the
-three trained models once and serves `static/index.html`. On the page you can
+five trained models once and serves `static/index.html`. On the page you can
 paste text, upload one or more `.txt` pages, or pick a raw manuscript folder
 (with `iiif/` and/or `microfilm/`). Uploads get the same cleaning as
 `clean_data.py`. It shows each model's estimate, 80% and 95% range on a
@@ -79,26 +66,48 @@ CV look better than real use.
 (`log_n_words` is included explicitly). Results are broken down by length and
 by source (iiif vs. microfilm) below.
 
-## The three models
+## The five models
 
 | model | features | learner | idea |
 |---|---|---|---|
 | `tfidf_ridge` | word TF-IDF, 1-2 grams, 100k terms | ridge regression | what the text is about |
 | `style_gbm` | 189 function-word frequencies, 12 punctuation rates, word/sentence length, type-token ratio, capitals, digits | gradient boosting | how Peirce writes, topic-free |
 | `hybrid_gbm` | style features + 100 SVD topics of the TF-IDF | gradient boosting | both, content compressed |
+| `bge_ridge` | BAAI/bge-base-en-v1.5 document vector (768) | ridge (RidgeCV) | meaning, as a pretrained model sees it |
+| `bge_hybrid_gbm` | style features + 100 PCA components of the bge vector | gradient boosting | style + bge content |
+
+**bge and long texts.** bge reads at most 512 tokens. Each text is tokenized
+with the model's own tokenizer and split into pieces of 500 tokens; with
+[CLS] and [SEP] a piece is 502 tokens, so nothing is cut. Each piece gets its
+[CLS] vector (L2-normalised); the piece vectors are averaged into one vector
+per manuscript (and normalised again). See `embeddings.py`. Vectors are
+cached in `cache/bge_embeddings.npz`. Needs `torch` and `transformers`; the
+model (~440 MB) downloads on first use.
+
+**Same folds for every model.** The outer 5-fold assignment is made once and
+saved in `results/cv_folds.csv`; every model and the baseline use it, and a
+later run reuses it (when the manuscripts and draft groups still fit). The
+current file is the same split as the first run, so old and new numbers are
+comparable. Inner conformal folds use the same fixed seed for every model.
 
 Gradient boosting uses absolute-error loss (robust to odd dates). Intervals
 come from MAPIE `CrossConformalRegressor` (CV+, grouped 5 folds). Predictions
 and intervals are clipped to 1850-1914.
 
-## Results (grouped 5-fold CV, 914 manuscripts)
+## Results (grouped 5-fold CV, 914 manuscripts, identical folds)
+
+After the new cleaning ([del]/[ins] rule, transcriber notes and archive text removed).
 
 | model | MAE | median AE | within 2 y | within 5 y | R² | 80% coverage | 80% width | 95% coverage | 95% width |
 |---|---|---|---|---|---|---|---|---|---|
 | baseline (median year) | 9.78 | 6.63 | 12% | 39% | -0.04 | | | | |
-| tfidf_ridge | 6.22 | 4.37 | 26% | 55% | 0.58 | 80% | 20.1 | 95% | 33.2 |
-| style_gbm | 6.60 | 4.49 | 26% | 55% | 0.48 | 82% | 21.4 | 96% | 37.0 |
-| **hybrid_gbm** | **5.76** | **3.50** | **33%** | **61%** | 0.56 | 83% | 19.4 | 97% | 35.6 |
+| tfidf_ridge | 6.23 | 4.43 | 26% | 55% | 0.58 | 80% | 20.0 | 95% | 33.2 |
+| style_gbm | 6.67 | 4.47 | 23% | 55% | 0.48 | 82% | 21.3 | 96% | 37.1 |
+| **hybrid_gbm** | **5.69** | **3.53** | **32%** | **63%** | 0.57 | 84% | 19.5 | 97% | 35.2 |
+| bge_ridge | 7.55 | 5.71 | 20% | 44% | 0.41 | 82% | 24.2 | 96% | 37.9 |
+| bge_hybrid_gbm | 6.46 | 4.27 | 27% | 55% | 0.50 | 83% | 21.1 | 96% | 36.8 |
+
+Before the new cleaning (same folds): tfidf_ridge 6.22, style_gbm 6.60, hybrid_gbm 5.76.
 
 Expert disagreement for reference: where Irvine and Houghton both date a
 manuscript (341 cases), their midpoints differ by 0.75 years on average.
@@ -109,8 +118,17 @@ per period/length/source `results/cv_breakdown.csv`, plots
 
 ## What the results say
 
-- All three clearly beat the baseline; `hybrid_gbm` is best and is the
+- All five clearly beat the baseline; `hybrid_gbm` is best and is the
   default in `predict.py`. They are far from the experts (0.75 years).
+- **bge does not beat TF-IDF here.** `bge_ridge` (7.55) is the weakest model:
+  averaging many 500-token vectors blurs a long manuscript into a generic
+  "Peirce on logic" vector, and bge was trained on modern English, not
+  19th-century handwriting transcriptions. Combined with style
+  (`bge_hybrid_gbm`, 6.46) it beats style alone (6.67), so it adds content
+  information, but less than the TF-IDF topics (5.69).
+- **The new cleaning barely moves the scores** (within ±0.07 years); it
+  removes text Peirce never wrote, so the models are now fitted on cleaner
+  input rather than scoring better.
 - **Style alone almost matches content** (6.6 vs 6.2 years MAE). So the
   models do pick up real change in how Peirce writes, not only topic.
 - **Regression to the middle.** 1891-1910 (650 of 914 manuscripts) has an
@@ -131,7 +149,5 @@ per period/length/source `results/cv_breakdown.csv`, plots
   so short or early-looking texts get wider ranges.
 - Reduce regression to the middle: sample weights by period, or a
   classification-then-regression set-up.
-- Sentence embeddings (SBERT) as a fourth feature set, as the supervisor
-  suggested.
 - Predict the undated manuscripts: `predict.py --undated` already writes
   `results/undated_predictions.csv`.
