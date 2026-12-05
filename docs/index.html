@@ -197,9 +197,9 @@ svg.viz .zbox { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); s
   </footer>
 </main>
 
-<script src="engine.js?v=202612051500"></script>
-<script src="dataset.js?v=202612051500"></script>
-<script src="all.js?v=202612051500"></script>
+<script src="engine.js?v=202612051520"></script>
+<script src="dataset.js?v=202612051520"></script>
+<script src="all.js?v=202612051520"></script>
 <script>
 const state = { tab: "paste", files: [], folder: [] };
 const $ = (id) => document.getElementById(id);
@@ -285,7 +285,7 @@ let model = null;
   setStatus("Loading models (about 24 MB, once)...");
   try {
     model = await PeirceEngine.init(async (name, kind) => {
-      const res = await fetch("model/" + name);
+      const res = await fetch("model/" + name + "?v=202612051520");
       if (!res.ok) throw new Error(name + ": HTTP " + res.status);
       return kind === "json" ? res.json() : res.arrayBuffer();
     });

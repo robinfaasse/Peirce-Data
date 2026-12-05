@@ -136,7 +136,7 @@
     loaded = true;
     let d;
     try {
-      const res = await fetch("model/dataset.json");
+      const res = await fetch("model/dataset.json?v=202612051520");
       if (!res.ok) throw new Error("HTTP " + res.status);
       d = await res.json();
     } catch (err) {

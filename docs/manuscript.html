@@ -56,7 +56,7 @@ h1 { font-size: 1.5rem; margin: 10px 0 2px; overflow-wrap: anywhere; }
   <a class="back" href="index.html#all">&larr; All manuscripts</a>
   <div id="app"><p class="status">Loading...</p></div>
 </main>
-<script src="engine.js?v=202612051500"></script>
+<script src="engine.js?v=202612051520"></script>
 <script>
 (async function () {
   "use strict";
@@ -68,8 +68,8 @@ h1 { font-size: 1.5rem; margin: 10px 0 2px; overflow-wrap: anywhere; }
 
   let ms, pages;
   try {
-    const [all, pg] = await Promise.all([fetch("model/manuscripts.json").then((r) => r.json()),
-                                         fetch("model/pages.json").then((r) => r.json())]);
+    const [all, pg] = await Promise.all([fetch("model/manuscripts.json?v=202612051520").then((r) => r.json()),
+                                         fetch("model/pages.json?v=202612051520").then((r) => r.json())]);
     ms = all.find((m) => m.id === id);
     pages = pg;
     if (!ms) throw new Error(`No manuscript "${id}"`);

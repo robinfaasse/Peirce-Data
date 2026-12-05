@@ -517,7 +517,7 @@
   async function show() {
     if (data) { render(); return; }
     try {
-      const res = await fetch("model/manuscripts.json");
+      const res = await fetch("model/manuscripts.json?v=202612051520");
       if (!res.ok) throw new Error("HTTP " + res.status);
       data = await res.json();
     } catch (err) {
