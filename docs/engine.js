@@ -309,8 +309,9 @@
     const dim = 768, mean = new Float64Array(dim);
     const nChunks = Math.ceil(ids.length / CHUNK_TOKENS);
     if (!nChunks) return new Float64Array(dim);
-    const cls = tokenizer.cls_token_id ?? tokenizer.model.tokens_to_ids.get("[CLS]");
-    const sep = tokenizer.sep_token_id ?? tokenizer.model.tokens_to_ids.get("[SEP]");
+    // [CLS]/[SEP] ids: transformers.js 4 has no cls_token_id, so read them
+    // from the encoding of an empty string ([CLS] [SEP] = [101, 102]).
+    const [cls, sep] = tokenizer.encode("", { add_special_tokens: true });
     for (let c = 0; c < nChunks; c++) {
       if (onStatus) onStatus(`Running bge-base-en-v1.5: piece ${c + 1} of ${nChunks}...`);
       const piece = [cls, ...ids.slice(c * CHUNK_TOKENS, (c + 1) * CHUNK_TOKENS), sep];
