@@ -479,7 +479,7 @@
         <span class="ctl-lab" style="width:auto;margin-left:12px">Date ranges</span><div class="pills" id="tl-ranges" role="radiogroup" aria-label="Date ranges"></div></div>
       <p class="lead">Each manuscript is one dot, stacked per year (in busy topics the dots merge into bars): the taller a column, the more Peirce wrote on that topic that year.
       <b style="color:var(--s1)">Cyan</b> = dated in the catalogue, <b style="color:var(--s2)">amber</b> = undated, placed at the model's estimate. Hover a column to see each manuscript\'s title and date range; click to open it. Drag on the chart to zoom into a period.</p>
-      <div class="legend"><span style="--c:var(--s1)">Dated (catalogue year)</span><span style="--c:var(--s2)" id="tl-leg2"></span><span style="--c:var(--violet)">Peirce's life</span></div>
+      <div class="legend"><span style="--c:var(--s1)">Dated (catalogue year)</span><span style="--c:var(--s2)" id="tl-leg2"></span></div>
       ${P.zoomBar("tl")}<div id="tl-body"></div></div>`;
     const ctx = { kind: "tl", all: ms, draw: () => drawTl() };
     const drawTl = () => {
