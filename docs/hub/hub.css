@@ -374,3 +374,34 @@ figure.ruler { margin: 0 0 20px; }
 .cl-row:hover td, .cl-row.on td { background: var(--accent-softer); }
 .cl-table { margin-top: 14px; }
 .cl-table td:first-child, .cl-table td.n { white-space: nowrap; }
+
+/* how it works */
+.toplink { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); margin-right: 4px; }
+.toplink:hover { color: var(--text); border-color: var(--accent); }
+body.route-how .toplink { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.hero-cta { display: flex; gap: 12px; flex-wrap: wrap; margin: 22px 0 0; }
+.hero-cta a { text-decoration: none; display: inline-flex; align-items: center; }
+.how { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
+.how-toc { position: sticky; top: 120px; padding: 16px 16px 10px; font-size: .88rem; }
+.how-toc ol { list-style: none; margin: 10px 0 0; padding: 0; counter-reset: s; }
+.how-toc li { counter-increment: s; }
+.how-toc button { background: none; border: 0; color: var(--muted); font: inherit; text-align: left; padding: 5px 0; cursor: pointer; width: 100%; }
+.how-toc button::before { content: counter(s, decimal-leading-zero) "  "; font-family: var(--mono); font-size: .75rem; color: var(--accent); opacity: .8; }
+.how-toc button:hover { color: var(--text); }
+.how-sec { scroll-margin-top: 130px; }
+.how-sec p, .how-list { max-width: 74ch; line-height: 1.65; }
+.how-sec p + p { margin-top: 10px; }
+.how-sec h3 { font: 600 1.05rem var(--serif); margin: 0 0 6px; }
+.how-cards { margin: 14px 0; }
+.how-cards .panel { margin: 0; box-shadow: none; background: rgba(5, 10, 20, .35); }
+.how-cards p { margin: 0; color: var(--muted); font-size: .92rem; }
+.how-fig { margin: 18px 0 14px; }
+.how-fig figcaption { color: var(--muted); font-size: .84rem; margin-top: 8px; max-width: 74ch; }
+.how-list { padding-left: 20px; }
+.how-list li { margin-bottom: 10px; }
+.how-gloss { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 28px; margin: 6px 0 0; }
+.how-gloss div { padding: 10px 0; border-bottom: 1px solid var(--grid); }
+.how-gloss dt { font-weight: 600; margin-bottom: 2px; }
+.how-gloss dd { margin: 0; color: var(--muted); font-size: .9rem; }
+@media (max-width: 900px) { .how { grid-template-columns: 1fr; } .how-toc { position: static; } .how-gloss { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .toplink { font-size: .8rem; padding: 5px 10px; } }
