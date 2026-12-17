@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Dashboard for dating Charles S. Peirce's manuscripts: estimate a year, browse the collection, explore the models and the data.">
+<title>Peirce Observatory: dating the manuscripts</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%235ee1ff'/%3E%3Ctext x='16' y='22' font-size='17' text-anchor='middle' font-family='Arial' font-weight='700' fill='%2304121c'%3EP%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="hub.css?v=1">
+</head>
+<body class="home">
+<a class="skip" href="#app">Skip to content</a>
+<header class="topbar" id="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="#/" aria-label="Peirce Observatory, home"><span class="seal">P</span><span>Peirce Observatory</span></a>
+    <div class="crumb" id="crumb"></div>
+    <span class="spacer"></span>
+    <a class="iconbtn" href="https://github.com/robinfaasse/peirce-data" target="_blank" rel="noopener" aria-label="Code on GitHub" title="Code on GitHub">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
+    </a>
+  </div>
+  <nav class="appnav" id="appnav" aria-label="Sub-apps"></nav>
+</header>
+
+<main id="app" tabindex="-1" aria-live="polite"></main>
+
+<footer>
+  Models trained on 914 dated manuscripts by Charles S. Peirce (Houghton Library, MS Am 1632); scores are from grouped 5-fold cross-validation.
+  Years written in the text are masked before prediction; estimates are clipped to 1850&ndash;1914. Transcriptions are automatic (Google Gemini) and mostly not proofread.
+  Everything runs in your browser. Code and data: <a href="https://github.com/robinfaasse/peirce-data">github.com/robinfaasse/peirce-data</a>.
+</footer>
+
+<script src="../engine.js?v=202612051520"></script>
+<script src="core.js?v=1"></script>
+<script src="views.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
