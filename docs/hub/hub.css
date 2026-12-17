@@ -405,3 +405,6 @@ body.route-how .toplink { color: var(--accent-ink); background: var(--accent); b
 .how-gloss dd { margin: 0; color: var(--muted); font-size: .9rem; }
 @media (max-width: 900px) { .how { grid-template-columns: 1fr; } .how-toc { position: static; } .how-gloss { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .toplink { font-size: .8rem; padding: 5px 10px; } }
+.mini-cap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; font-size: .8rem; color: var(--muted); margin-top: 6px; }
+.mini-cap b { color: var(--text); font-weight: 600; }
+.mini-cap i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin: 0 5px 0 8px; vertical-align: 0; }

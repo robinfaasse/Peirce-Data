@@ -87,7 +87,7 @@
     const i = APPS.indexOf(a), prev = APPS[i - 1], next = APPS[i + 1];
     app.innerHTML = `<section class="view">
       <div class="view-head"><a class="back" href="#/" aria-label="Back to the dashboard">${BACK}</a>
-        <div><span class="no">${a.no} / 08</span><h1>${esc(a.title)}</h1></div><p>${esc(a.blurb)}</p></div>
+        <div><span class="no">${a.no} / ${String(APPS.length).padStart(2, "0")}</span><h1>${esc(a.title)}</h1></div><p>${esc(a.blurb)}</p></div>
       <div id="view-body"></div>
       <nav class="pager" aria-label="Other sub-apps">
         ${prev ? `<a href="#/${prev.id}"><span>← ${prev.no}</span><b>${esc(prev.title)}</b></a>` : `<a href="#/"><span>←</span><b>Dashboard</b></a>`}
