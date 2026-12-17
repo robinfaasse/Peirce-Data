@@ -220,17 +220,6 @@
     return 20;
   }
 
-  // A few dated events in Peirce's life, for orientation on the time axis.
-  const EVENTS = [
-    { a: 1859, b: 1891, t: "U.S. Coast Survey" },
-    { a: 1879, b: 1884, t: "Johns Hopkins" },
-    { a: 1887, b: 1914, t: "Milford (Arisbe)" },
-  ];
-  const MARKS = [
-    { y: 1877, t: "Illustrations of the Logic of Science" },
-    { y: 1903, t: "Harvard & Lowell lectures" },
-  ];
-
   // Stacked dot plot: in each row, one column per year, dated manuscripts
   // (cyan) at the bottom and estimated ones (amber) on top, so the height of a
   // column is the number of manuscripts that year. The date range of a dot is
@@ -244,9 +233,7 @@
     const groups = state.split
       ? C.filter((c) => state.cats.has(c)).map((c) => ({ c, ms: rows.filter((m) => m.cat === c) })).filter((g) => g.ms.length)
       : (rows.length ? [{ c: state.cats.size === C.length ? "All manuscripts" : `${state.cats.size} topic${state.cats.size === 1 ? "" : "s"}`, ms: rows }] : []);
-    // life-events track
-    const evH = narrow ? 0 : 54;
-    let y = axis + evH + 6;
+    let y = axis + 6;
     const maxRowH = state.split ? 230 : 420, minRowH = 34;
     for (const g of groups) {
       g.cols = new Map();
@@ -286,23 +273,6 @@
       grid += `<text x="${x(t)}" y="${axis - 9}" text-anchor="${anc}" class="${major ? "ink" : ""}">${t}</text><text x="${x(t)}" y="${H - 8}" text-anchor="${anc}" class="${major ? "ink" : ""}">${t}</text>`;
     }
     s += `${grid}`;
-    // life events
-    if (evH) {
-      let ev = "";
-      EVENTS.forEach((e, i) => {
-        const x0 = Math.max(x(e.a), left), x1 = Math.min(x(e.b + 1), W - right), yy = axis + 6 + i * 11;
-        if (x1 <= x0) return;
-        ev += `<rect x="${x0}" y="${yy}" width="${x1 - x0}" height="7" rx="3.5" style="fill:rgba(167,139,250,.28)"/><text x="${x0 + 4}" y="${yy + 6.5}" style="fill:#cbbcff;font-size:9.5px">${esc(e.t)} ${e.a}–${e.b}</text>`;
-      });
-      MARKS.forEach((mk) => {
-        const xx = x(mk.y + 0.5);
-        if (xx < left || xx > W - right) return;
-        const flip = xx > W - right - 220;
-        ev += `<line x1="${xx}" x2="${xx}" y1="${axis + 40}" y2="${H - axis}" style="stroke:rgba(167,139,250,.35);stroke-dasharray:2 4"/>
-          <circle cx="${xx}" cy="${axis + 44}" r="3" style="fill:var(--violet)"/><text x="${flip ? xx - 6 : xx + 6}" y="${axis + 48}" text-anchor="${flip ? "end" : "start"}" style="fill:#cbbcff;font-size:10px">${esc(mk.t)} (${mk.y})</text>`;
-      });
-      s += `<text x="${left - 10}" y="${axis + 16}" text-anchor="end" style="font-size:11px">Peirce's life</text><g clip-path="url(#tl-clip)">${ev}</g>`;
-    }
     const points = [];
     let dots = "", ranges = "";
     for (const g of groups) {
