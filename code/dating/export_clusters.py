@@ -1,7 +1,7 @@
 """UMAP map and HDBSCAN clusters for the dashboard's map sub-app.
 
-Writes docs/model/clusters.json:
-  umap      2D UMAP coordinates per manuscript (same order as manuscripts.json)
+Writes docs/hub/data/clusters.json:
+  umap      2D UMAP coordinates per manuscript (same order as docs/hub/data/manuscripts.json)
   labels    HDBSCAN cluster per manuscript, on the UMAP map and on the t-SNE map
             (-1 = not in a cluster)
   clusters  per map and cluster: size, dominant topics, median year, top words
@@ -9,12 +9,14 @@ Writes docs/model/clusters.json:
 Features are those of the hybrid model, as for the t-SNE map in export_web.py:
 style + 100 TF-IDF topics, standardised, PCA to 50 dimensions. They are
 computed by web_features.js from the exported web model files. The t-SNE
-coordinates are the ones already in docs/model/manuscripts.json.
+coordinates are the ones already in manuscripts.json. The manuscripts in
+data.EXCLUDED are not in it (export_hub_data.py), so they are left out here too.
 
 HDBSCAN runs on each 2D map, so the clusters are the groups you see on it.
 UMAP uses min_dist=0 (tight groups, better for density clustering).
 
     python code/clean_data.py               # makes data/manuscripts_dataset.csv
+    python code/dating/export_hub_data.py   # makes docs/hub/data/manuscripts.json
     python code/dating/export_clusters.py   # needs node, umap-learn, scikit-learn >= 1.3
 """
 import json
@@ -36,7 +38,7 @@ sys.path.insert(0, HERE)
 from data import load  # noqa: E402
 from features import preprocess  # noqa: E402
 
-DOCS_MODEL = os.path.join(HERE, "..", "..", "docs", "model")
+HUB_DATA = os.path.join(HERE, "..", "..", "docs", "hub", "data")
 SETTINGS = {
     "umap": {"min_cluster_size": 25, "min_samples": 5, "cluster_selection_method": "eom"},
     "tsne": {"min_cluster_size": 25, "min_samples": 3, "cluster_selection_method": "eom"},
@@ -95,7 +97,7 @@ def describe(labels, rows, texts):
 def main():
     import umap
     warnings.filterwarnings("ignore")
-    with open(os.path.join(DOCS_MODEL, "manuscripts.json"), encoding="utf-8") as f:
+    with open(os.path.join(HUB_DATA, "manuscripts.json"), encoding="utf-8") as f:
         rows = json.load(f)
     df = load()
     df = df[df["n_words"] > 0].set_index("folder")
@@ -124,7 +126,7 @@ def main():
         print(f"{name}: {len(desc)} clusters, {np.mean(labels == -1):.0%} not in a cluster")
         for d in result["clusters"][name]:
             print(f"  {d['k']:2d} n={d['n']:4d} year~{d['median_year']:.0f} {d['cats'][0][0]:<12} {' '.join(d['words'])}")
-    with open(os.path.join(DOCS_MODEL, "clusters.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(HUB_DATA, "clusters.json"), "w", encoding="utf-8") as f:
         json.dump(result, f, separators=(",", ":"))
 
 

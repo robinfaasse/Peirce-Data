@@ -1,8 +1,11 @@
 /* Peirce Observatory: shared helpers, data loading, tooltip, charts and zoom.
- * Data: ../model/*.json, written by code/dating/export_web.py (same files as the main page). */
+ * Data: model files in ../model/ (code/dating/export_web.py, shared with the main page); the dataset files
+ * (manuscripts, pages, dataset, clusters) in data/, without the manuscripts removed by hand
+ * (code/dating/export_hub_data.py and export_clusters.py). */
 (function () {
   "use strict";
-  const V = "?v=202612051520";
+  const V = "?v=202612171330";
+  const HUB_DATA = new Set(["manuscripts.json", "pages.json", "dataset.json", "clusters.json"]);
   const $ = (id) => document.getElementById(id);
   const fmt = (n) => Number(n).toLocaleString("en-US");
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -22,7 +25,7 @@
   const cache = {};
   function load(name) {
     if (!cache[name]) {
-      cache[name] = fetch("../model/" + name + V).then((r) => {
+      cache[name] = fetch((HUB_DATA.has(name) ? "data/" : "../model/") + name + V).then((r) => {
         if (!r.ok) throw new Error(name + ": HTTP " + r.status);
         return r.json();
       });
