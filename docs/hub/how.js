@@ -70,7 +70,7 @@
           <div class="tile"><div class="num">${fmt(nTrain)}</div><div class="lab">with a reliable date: these teach the models</div></div>
           <div class="tile"><div class="num">${fmt(nUndated)}</div><div class="lab">undated: these are the ones we want to date</div></div></div>
         <p>Before any learning, the text is <b>cleaned</b>: words Peirce crossed out are removed, his insertions are kept, notes by the AI transcriber and archive stamps are dropped.
-        Every year written in the text (1800–1929) is replaced by a placeholder, so a model cannot simply read off a date that the cataloguers also used. See <a href="#/pipeline">From catalogue to training set</a> for the details.</p>`)}
+        See <a href="#/pipeline">From catalogue to training set</a> for the details.</p>`)}
 
       ${sec("reading", "How a computer reads a text", `
         <p>A model cannot read like a person. It needs every manuscript as a list of numbers. We use two kinds of clues:</p>
@@ -94,8 +94,8 @@
         <p>A model that is tested on manuscripts it has already seen looks better than it is. So we use <b>cross-validation</b>: split the dated manuscripts into 5 groups,
         train on 4, predict the 5th, and repeat until every manuscript has been predicted once by a model that never saw it.</p>
         ${fig(foldsSvg(), "Five rounds of training and testing. Every manuscript is predicted exactly once, by a model trained without it.")}
-        <p>Two extra rules keep the test fair. <b>Drafts stay together</b>: Peirce often wrote several drafts of one text, and those are almost the same, so all drafts of a work go into the same group.
-        And <b>years in the text are hidden</b>, as said above. All numbers on this site (errors, ranges, the dates of dated manuscripts on the charts) come from this test.</p>`)}
+        <p>One extra rule keeps the test fair. <b>Drafts stay together</b>: Peirce often wrote several drafts of one text, and those are almost the same, so all drafts of a work go into the same group.
+        All numbers on this site (errors, ranges, the dates of dated manuscripts on the charts) come from this test.</p>`)}
 
       ${sec("scores", "How good is it?", `
         <div class="tiles"><div class="tile"><div class="num">${y1(b.MAE)} y</div><div class="lab">average error of the best model</div></div>

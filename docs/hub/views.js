@@ -589,7 +589,7 @@
         <div class="tile"><div class="num">${pct(cv[best].coverage_80)}</div><div class="lab">covered by the 80% range</div></div>
         <div class="tile"><div class="num">${cv.baseline_median.MAE.toFixed(1)} y</div><div class="lab">baseline: always guess the median year</div></div>
         <div class="tile"><div class="num">0.75 y</div><div class="lab">experts disagree (Irvine vs Houghton)</div></div></div>
-      <div class="block"><h2>The five models</h2><p class="lead">Grouped 5-fold cross-validation on ${fmt(train.length)} dated manuscripts: drafts of the same text stay in one fold, and years written in the text are masked. All folds are identical for every model.</p>
+      <div class="block"><h2>The five models</h2><p class="lead">Grouped 5-fold cross-validation on ${fmt(train.length)} dated manuscripts: drafts of the same text stay in one fold. All folds are identical for every model.</p>
         <div class="tablewrap"><table class="data"><thead><tr><th>Model</th><th class="hide-sm">Idea</th><th class="n">MAE</th><th class="n">Median AE</th><th class="n">±2 y</th><th class="n">±5 y</th><th class="n">R²</th><th class="n">80% cover</th><th class="n">80% width</th><th class="n">95% cover</th></tr></thead><tbody>
         ${names.concat(["baseline_median"]).map((n) => { const c = cv[n]; return `<tr class="${n === best ? "best" : ""}"><td class="mono">${n === "baseline_median" ? "baseline (median)" : n}</td><td class="hide-sm" style="color:var(--muted);font-size:.85rem;max-width:340px">${esc(P.MODEL_DESC[n] || "Predicts the median training year for every manuscript.")}</td>
           <td class="n">${c.MAE.toFixed(2)}</td><td class="n">${c.median_AE.toFixed(2)}</td><td class="n">${pct(c.within_2y)}</td><td class="n">${pct(c.within_5y)}</td><td class="n">${c.R2.toFixed(2)}</td>
@@ -695,7 +695,6 @@
               <tr><td class="mono">[del]X[/del] [ins]Y[/ins]</td><td>only Y stays</td></tr><tr><td class="mono">[del]a [ins]b[/ins][/del]</td><td>nothing stays</td></tr>
               <tr><td class="mono">[ins]a [del]b[/del] c[/ins]</td><td>a c</td></tr></tbody></table></div></div>
           <div class="block"><h2>Before modelling</h2><ol>
-            <li><b>Years are masked.</b> Any number from 1800 to 1929 becomes <code>yearnum</code>, so a model cannot copy a date the cataloguers also used.</li>
             <li><b>Drafts stay together.</b> Same base Robin number, same title nearby, or TF-IDF similarity above 0.5: the 914 manuscripts form 776 groups, never split between train and test.</li>
             <li><b>Target year.</b> The mean of the midpoints of the available sources; no source is preferred.</li>
             <li><b>Length.</b> Texts are capped at 30,000 words; all style features are rates.</li></ol></div></div>`;
