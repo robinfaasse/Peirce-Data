@@ -75,9 +75,11 @@ def export_gbm(gbm):
 
 def dataset_stats():
     """Numbers and distributions for the Dataset tab of the page."""
-    from data import DATA, load as load_data
+    from data import DATA, EXCLUDED, load as load_data
     index = pd.read_csv(os.path.join(DATA, "index.csv"))
     overview = pd.read_csv(os.path.join(DATA, "manuscripts_combined_overview.csv"))
+    overview = overview[~overview["folder"].isin(EXCLUDED)]
+    df_all = load_data(drop_excluded=False)
     df = load_data()
     train, undated = df[df["train"]], df[~df["has_date"]]
     excluded = df[df["has_date"] & ~df["train"]]
@@ -100,11 +102,14 @@ def dataset_stats():
             {"label": "Catalogue records", "n": int(len(index)), "note": "index.csv: every record of MS Am 1632"},
             {"label": "With a transcription folder", "n": int(index["package_path"].notna().sum()), "note": "the rest were never transcribed"},
             {"label": "With text after cleaning", "n": int((overview["n_words"] > 0).sum()), "note": "folders with only blank pages dropped"},
-            {"label": "Written by Peirce (MS)", "n": int(len(df)), "note": "letters (L-) left out"},
-            {"label": "With a date", "n": int(df["has_date"].sum()), "note": "dated by Irvine, Houghton or Robin"},
+            {"label": "Written by Peirce (MS)", "n": int(len(df_all)), "note": "letters (L-) left out"},
+            {"label": "With a date", "n": int(df_all["has_date"].sum()), "note": "dated by Irvine, Houghton or Robin"},
+            {"label": "Noisy manuscripts removed", "n": int(df["has_date"].sum()),
+             "note": "removed by hand: " + ", ".join(f"MS {int(f[3:7])} ({t})" for f, t in EXCLUDED.items())},
             {"label": "Sources agree within 4 years", "n": int(len(train)), "note": "the training set"},
         ],
         "undated": int(len(undated)), "excluded_span": int(len(excluded)),
+        "removed": [{"id": f, "robin": str(int(f[3:7])), "title": t} for f, t in EXCLUDED.items()],
         "letters": int((overview["folder"].str.startswith("L") & (overview["n_words"] > 0)).sum()),
         "n_pages": n_pages, "n_words": int(df["n_words"].sum()),
         "median_words_train": int(train["n_words"].median()),

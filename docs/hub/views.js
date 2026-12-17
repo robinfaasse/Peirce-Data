@@ -59,11 +59,11 @@
   // 02 ---------------------------------------------------------------- Library
   APPS.push({
     id: "library", no: "02", title: "Manuscript library", span: "span-5",
-    blurb: "Search and filter all 1,624 manuscripts by title, number, topic and date; open any one to read it.",
+    blurb: "Search and filter all 1,620 manuscripts by title, number, topic and date; open any one to read it.",
     mini(ms) {
       const pick = ["MS-0001_hou02614c00003"].concat(ms.filter((m, i) => i % 397 === 120).map((m) => m.id)).slice(0, 4);
       const rows = pick.map((id) => ms.find((m) => m.id === id)).filter(Boolean);
-      return `<div class="m-lib"><div class="search"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg>Search 1,624 manuscripts&hellip;</div>
+      return `<div class="m-lib"><div class="search"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg>Search 1,620 manuscripts&hellip;</div>
         <ul>${rows.map((m) => `<li><span>${esc(m.title)}</span><span>${m.dated ? m.date[1] : "~" + yr(m.m.hybrid_gbm[0])}</span></li>`).join("")}</ul></div>`;
     },
     render: renderLibrary,
@@ -737,7 +737,8 @@
           <div class="tile"><div class="num">${fmt(d.undated)}</div><div class="lab">undated, to estimate</div></div></div>
         <div class="block"><h2>From catalogue to training set</h2>
           <p class="lead">Each step removes records the models cannot use. The ${fmt(d.undated)} undated manuscripts are the ones the models are built to date;
-          ${fmt(d.excluded_span)} dated manuscripts were set aside because their sources disagree by 4 years or more, and ${fmt(d.letters)} letters are left out.</p>
+          ${fmt(d.excluded_span)} dated manuscripts were set aside because their sources disagree by 4 years or more, and ${fmt(d.letters)} letters are left out.
+          ${d.removed ? `${fmt(d.removed.length)} manuscripts were removed by hand because they add noise: notebooks and records written over many years (${d.removed.map((m) => "MS " + esc(m.robin) + " " + esc(m.title)).join(", ")}). They were never in the training set, so the models are unchanged.` : ""}</p>
           <div id="pl-funnel"></div>${P.tableHtml(["Step", "Manuscripts", ], d.funnel.map((f) => [f.label, f.n]))}</div>
         <div class="block"><h2>How the text was cleaned</h2>
           <p class="lead">The transcriptions are automatic (Google Gemini), mostly not proofread, and marked up with tags. <code>clean_data.py</code> runs five steps:</p>

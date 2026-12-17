@@ -30,7 +30,7 @@
           <p class="lede">Machine-learning year estimates for the manuscripts of Charles S. Peirce, made from the words of each transcription.
           Pick a sub-app below: estimate a date, browse the collection, or look into the models and the data.</p></div>
         <div class="kpis" id="kpis">
-          <div class="kpi"><div class="num">1,624</div><div class="lab">manuscripts by Peirce</div></div>
+          <div class="kpi"><div class="num">1,620</div><div class="lab">manuscripts by Peirce</div></div>
           <div class="kpi"><div class="num">914</div><div class="lab">dated, used for training</div></div>
           <div class="kpi"><div class="num">670</div><div class="lab">undated, estimated</div></div>
           <div class="kpi"><div class="num">5.7 y</div><div class="lab">mean error, best model</div></div>

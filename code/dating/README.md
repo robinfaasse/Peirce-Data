@@ -42,7 +42,10 @@ Example output:
 **Training data.** Manuscripts by Peirce (`MS-*`; the letters `L-*` are left
 out, as in the proposal) that have a date and whose sources agree: latest end
 minus earliest start over Irvine, Houghton and Robin is under 4 years. That
-leaves 914 manuscripts (the proposal estimated 916).
+leaves 914 manuscripts (the proposal estimated 916). Four manuscripts are
+removed by hand because they add noise (`EXCLUDED` in `data.py`): MS 178,
+189, 339 and 1601, notebooks and records written over 12-45 years. They
+already failed the 4-year rule, so the training set did not change.
 
 **Target.** The mean of the midpoints of the available sources. With one
 source and a range "1890-1894" that is 1892; with Irvine 1904 and Houghton

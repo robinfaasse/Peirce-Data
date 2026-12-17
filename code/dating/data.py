@@ -15,9 +15,21 @@ SOURCES = ["irvine", "houghton", "robin"]
 # (latest end minus earliest start < MAX_SPAN), as in the proposal.
 MAX_SPAN = 4
 
+# Manuscripts removed by hand because they add noise: notebooks and family or
+# school records written over many years, whose catalogue dates span 12-45
+# years. They are left out of the dataset entirely (training, estimates and
+# the dashboard). Folder names, as in data/manuscripts/.
+EXCLUDED = {
+    "MS-0178_hou02614c00186": "Vulgar Arithmetic",
+    "MS-0189_hou02614c00197": "Lydia Peirce's Primary Arithmetic",
+    "MS-0339_hou02614c00358": "Logic Notebook",
+    "MS-1601_hou02614c01673": "Family Record",
+}
 
-def load(folder=DATA):
+
+def load(folder=DATA, drop_excluded=True):
     """All Peirce manuscripts (MS-*, letters L-* are left out) with target info.
+    The manuscripts in EXCLUDED are dropped unless drop_excluded is False.
 
     Columns added:
       target       mean of the midpoints of the available date sources
@@ -31,7 +43,10 @@ def load(folder=DATA):
     overview = pd.read_csv(os.path.join(folder, "manuscripts_combined_overview.csv"))
     df = df.merge(overview[["folder", "source_used"]], on="folder", how="left")
 
-    df = df[df["folder"].str.startswith("MS")].reset_index(drop=True)
+    df = df[df["folder"].str.startswith("MS")]
+    if drop_excluded:
+        df = df[~df["folder"].isin(EXCLUDED)]
+    df = df.reset_index(drop=True)
     df["text"] = df["text"].fillna("")
     df["target"] = df[[f"{s}_mid" for s in SOURCES]].mean(axis=1)
     df["date_low"] = df[[f"{s}_start" for s in SOURCES]].min(axis=1)
