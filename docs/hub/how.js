@@ -181,7 +181,7 @@
 
   // ------------------------------------------------------------ figures
   function pipelineSvg() {
-    const W = 860, H = 120, boxes = [["Transcription", "the words of one manuscript"], ["Cleaning", "corrections applied, years hidden"],
+    const W = 860, H = 120, boxes = [["Transcription", "the words of one manuscript"], ["Cleaning", "corrections applied"],
       ["Numbers", "style + topics"], ["Model", "learned from dated ones"], ["Year + range", "e.g. 1898, 80%: 1889–1907"]];
     const bw = 150, gap = (W - boxes.length * bw) / (boxes.length - 1);
     let s = `<svg class="viz" viewBox="0 0 ${W} ${H}" role="img" aria-label="From transcription to year estimate"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--accent)"/></marker></defs>`;
