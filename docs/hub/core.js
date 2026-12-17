@@ -43,7 +43,7 @@
   }
 
   // Shared filter state for the timeline, histogram, map and library.
-  const state = { model: "hybrid_gbm", which: "both", cats: null, split: true, tlDom: null, mapDom: null, umapDom: null, tlMode: "zoom", mapMode: "zoom", umapMode: "zoom", colorBy: "cluster" };
+  const state = { model: "hybrid_gbm", which: "both", cats: null, split: true, tlDom: null, mapDom: null, umapDom: null, tlMode: "zoom", mapMode: "zoom", umapMode: "zoom", colorBy: "cluster", ranges: false };
   const cats = () => catsOrder || [];
   const year = (m) => (m.dated ? m.date[0] : m.m[state.model][0]);
   const range = (m) => (m.dated ? [m.date[1], m.date[2] + 1] : [m.m[state.model][1], m.m[state.model][2]]);
@@ -220,46 +220,119 @@
     return 20;
   }
 
+  // A few dated events in Peirce's life, for orientation on the time axis.
+  const EVENTS = [
+    { a: 1859, b: 1891, t: "U.S. Coast Survey" },
+    { a: 1879, b: 1884, t: "Johns Hopkins" },
+    { a: 1887, b: 1914, t: "Milford (Arisbe)" },
+  ];
+  const MARKS = [
+    { y: 1877, t: "Illustrations of the Logic of Science" },
+    { y: 1903, t: "Harvard & Lowell lectures" },
+  ];
+
+  // Stacked dot plot: in each row, one column per year, dated manuscripts
+  // (cyan) at the bottom and estimated ones (amber) on top, so the height of a
+  // column is the number of manuscripts that year. The date range of a dot is
+  // shown on hover (or for all dots with state.ranges).
   function timeline(W, rows) {
-    const left = W < 560 ? 92 : 150, right = 10, top = 6, axis = 24;
+    const narrow = W < 560, left = narrow ? 96 : 178, right = 12, axis = 26;
     const [a, b] = state.tlDom || [Y0, Y1];
-    const x = (v) => left + (v - a) / (b - a) * (W - left - right);
+    const plotW = W - left - right, x = (v) => left + (v - a) / (b - a) * plotW;
+    const slot = plotW / (b - a);                        // px per year
     const C = cats();
     const groups = state.split
       ? C.filter((c) => state.cats.has(c)).map((c) => ({ c, ms: rows.filter((m) => m.cat === c) })).filter((g) => g.ms.length)
-      : (rows.length ? [{ c: state.cats.size === C.length ? "All" : `${state.cats.size} categor${state.cats.size === 1 ? "y" : "ies"}`, ms: rows }] : []);
-    let y = top;
+      : (rows.length ? [{ c: state.cats.size === C.length ? "All manuscripts" : `${state.cats.size} topic${state.cats.size === 1 ? "" : "s"}`, ms: rows }] : []);
+    // life-events track
+    const evH = narrow ? 0 : 54;
+    let y = axis + evH + 6;
+    const maxRowH = state.split ? 230 : 420, minRowH = 34;
     for (const g of groups) {
-      g.h = state.split ? Math.min(Math.max(g.ms.length * 0.4, 26), 150) : Math.min(Math.max(g.ms.length * 0.3, 60), 460);
-      g.y = y; y += g.h + 6;
+      g.cols = new Map();
+      for (const m of g.ms) {
+        const yr = Math.min(Math.max(Math.floor(year(m)), Y0), Y1 - 1);
+        if (!g.cols.has(yr)) g.cols.set(yr, []);
+        g.cols.get(yr).push(m);
+      }
+      let maxN = 0;
+      for (const [yr, list] of g.cols) {
+        if (yr + 1 < a || yr > b) continue;
+        list.sort((p, q) => q.dated - p.dated || p.id.localeCompare(q.id));
+        maxN = Math.max(maxN, list.length);
+      }
+      const want = Math.min(slot, 9);
+      g.pitch = maxN ? Math.min(want, Math.max((Math.min(maxRowH, 40 + maxN * 2.2) - 10) / maxN, 0.5)) : want;
+      g.bars = g.pitch < 5.5 || slot < 5;
+      g.r = Math.max(Math.min(slot * 0.42, g.pitch * 0.48, 4.2), 0.9);
+      g.h = Math.max(minRowH, Math.min(maxRowH, maxN * g.pitch + 12));
+      g.y = y; y += g.h + 8;
+      const ys = g.ms.map(year).sort((p, q) => p - q);
+      g.median = ys[Math.floor(ys.length / 2)];
+      g.nd = g.ms.filter((m) => m.dated).length;
     }
     const H = y + axis;
-    let s = `<svg class="viz" viewBox="0 0 ${W} ${H}" role="img" aria-label="Timeline of manuscripts">
-      <clipPath id="tl-clip"><rect x="${left}" y="0" width="${W - left - right}" height="${H}"/></clipPath>`;
+    let s = `<svg class="viz tl" viewBox="0 0 ${W} ${H}" role="img" aria-label="Timeline of manuscripts: number per year and topic">
+      <clipPath id="tl-clip"><rect x="${left}" y="0" width="${plotW}" height="${H}"/></clipPath>`;
+    // zebra rows
+    groups.forEach((g, i) => { if (i % 2 === 0) s += `<rect x="0" y="${g.y - 4}" width="${W}" height="${g.h + 8}" style="fill:rgba(140,170,220,.035)"/>`; });
+    // year grid + labels top and bottom
     const step = niceStep(W, b - a);
+    let grid = "";
     for (let t = Math.ceil(a / step) * step; t <= b; t += step) {
-      s += `<line x1="${x(t)}" x2="${x(t)}" y1="${top}" y2="${H - axis}" style="stroke:var(--grid)"/>`;
-      s += `<text x="${x(t)}" y="${H - 8}" text-anchor="middle">${t}</text>`;
+      const major = t % 10 === 0;
+      grid += `<line x1="${x(t)}" x2="${x(t)}" y1="${axis}" y2="${H - axis}" style="stroke:${major ? "rgba(140,170,220,.2)" : "var(--grid)"}"/>`;
+      const anc = x(t) - left < 14 ? "start" : W - right - x(t) < 14 ? "end" : "middle";
+      grid += `<text x="${x(t)}" y="${axis - 9}" text-anchor="${anc}" class="${major ? "ink" : ""}">${t}</text><text x="${x(t)}" y="${H - 8}" text-anchor="${anc}" class="${major ? "ink" : ""}">${t}</text>`;
+    }
+    s += `${grid}`;
+    // life events
+    if (evH) {
+      let ev = "";
+      EVENTS.forEach((e, i) => {
+        const x0 = Math.max(x(e.a), left), x1 = Math.min(x(e.b + 1), W - right), yy = axis + 6 + i * 11;
+        if (x1 <= x0) return;
+        ev += `<rect x="${x0}" y="${yy}" width="${x1 - x0}" height="7" rx="3.5" style="fill:rgba(167,139,250,.28)"/><text x="${x0 + 4}" y="${yy + 6.5}" style="fill:#cbbcff;font-size:9.5px">${esc(e.t)} ${e.a}–${e.b}</text>`;
+      });
+      MARKS.forEach((mk) => {
+        const xx = x(mk.y + 0.5);
+        if (xx < left || xx > W - right) return;
+        const flip = xx > W - right - 220;
+        ev += `<line x1="${xx}" x2="${xx}" y1="${axis + 40}" y2="${H - axis}" style="stroke:rgba(167,139,250,.35);stroke-dasharray:2 4"/>
+          <circle cx="${xx}" cy="${axis + 44}" r="3" style="fill:var(--violet)"/><text x="${flip ? xx - 6 : xx + 6}" y="${axis + 48}" text-anchor="${flip ? "end" : "start"}" style="fill:#cbbcff;font-size:10px">${esc(mk.t)} (${mk.y})</text>`;
+      });
+      s += `<text x="${left - 10}" y="${axis + 16}" text-anchor="end" style="font-size:11px">Peirce's life</text><g clip-path="url(#tl-clip)">${ev}</g>`;
     }
     const points = [];
-    let lines = "", dots = "";
+    let dots = "", ranges = "";
     for (const g of groups) {
-      const lab = W < 560 && g.c.length > 13 ? g.c.slice(0, 12) + "…" : g.c;
-      s += `<text class="ink" x="${left - 8}" y="${g.y + g.h / 2 + 4}" text-anchor="end">${esc(lab)}</text>`;
-      s += `<line x1="${left}" x2="${W - right}" y1="${g.y + g.h + 3}" y2="${g.y + g.h + 3}" style="stroke:var(--grid)"/>`;
-      for (const m of g.ms) {
-        const py = g.y + 4 + jitter(m.id) * (g.h - 8), px = x(year(m)), [lo, hi] = range(m);
-        if (hi < a || lo > b) continue;
-        const col = m.dated ? "var(--s1)" : "var(--s2)";
-        if (hi - lo > 1) lines += `<line x1="${x(lo)}" x2="${x(hi)}" y1="${py}" y2="${py}" style="stroke:${col}" stroke-opacity="${m.dated ? 0.45 : 0.16}" stroke-width="1"/>`;
-        if (px < left - 1 || px > W - right + 1) continue;
-        dots += `<circle class="dot" cx="${px}" cy="${py}" r="3" style="fill:${col}"/>`;
-        points.push({ x: px, y: py, m, lo: Math.max(x(lo), left), hi: Math.min(x(hi), W - right) });
+      const lab = narrow && g.c.length > 13 ? g.c.slice(0, 12) + "…" : g.c;
+      const mid = g.y + g.h / 2;
+      s += `<text class="ink" x="${left - 10}" y="${mid - (narrow ? 0 : 3)}" text-anchor="end" style="font-size:${narrow ? 12 : 13}px;font-weight:500">${esc(lab)}</text>`;
+      if (!narrow) s += `<text x="${left - 10}" y="${mid + 12}" text-anchor="end" style="font-size:10.5px">${fmt(g.ms.length)} · median ${Math.round(g.median)}</text>`;
+      const base = g.y + g.h - 4;
+      s += `<line x1="${left}" x2="${W - right}" y1="${base + 0.5}" y2="${base + 0.5}" style="stroke:rgba(140,170,220,.25)"/>`;
+      for (const [yr, list] of g.cols) {
+        if (yr + 1 < a || yr > b) continue;
+        const cx = x(yr + 0.5);
+        if (cx < left - 1 || cx > W - right + 1) continue;
+        if (g.bars) {
+          const nd = list.filter((m) => m.dated).length, bw = Math.max(Math.min(slot * 0.72, 9), 1.5);
+          if (nd) dots += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${(base - 1 - nd * g.pitch).toFixed(1)}" width="${bw.toFixed(1)}" height="${(nd * g.pitch).toFixed(1)}" rx="1.5" style="fill:var(--s1)"/>`;
+          if (list.length > nd) dots += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${(base - 1 - list.length * g.pitch).toFixed(1)}" width="${bw.toFixed(1)}" height="${((list.length - nd) * g.pitch - 0.8).toFixed(1)}" rx="1.5" style="fill:var(--s2)"/>`;
+        }
+        list.forEach((m, k) => {
+          const cy = base - g.pitch * (k + 0.5) - 1, col = m.dated ? "var(--s1)" : "var(--s2)";
+          if (!g.bars) dots += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${g.r.toFixed(2)}" style="fill:${col}"/>`;
+          const [lo, hi] = range(m);
+          if (state.ranges && hi - lo > 1) ranges += `<line x1="${x(lo)}" x2="${x(hi)}" y1="${cy}" y2="${cy}" style="stroke:${col}" stroke-opacity=".22"/>`;
+          points.push({ x: cx, y: cy, m, lo: Math.max(x(lo), left), hi: Math.min(x(hi), W - right) });
+        });
       }
     }
-    s += `<g class="content"><g clip-path="url(#tl-clip)">${lines}</g><g class="glow-s1">${dots}</g></g><g class="hlg"></g><g class="zoomg"></g></svg>`;
-    const plot = { x0: left, x1: W - right, y0: top, y1: H - axis };
-    return { svg: s, points, plot, toData: (px) => a + (px - left) / (W - left - right) * (b - a) };
+    s += `<g class="content"><g clip-path="url(#tl-clip)">${ranges}${dots}</g></g><g class="hlg"></g><g class="zoomg"></g></svg>`;
+    const plot = { x0: left, x1: W - right, y0: axis, y1: H - axis };
+    return { svg: s, points, plot, toData: (px) => a + (px - left) / plotW * (b - a) };
   }
 
   function histogram(W, rows) {

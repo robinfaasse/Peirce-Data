@@ -72,7 +72,7 @@
   // 03 ---------------------------------------------------------------- Timeline
   APPS.push({
     id: "timeline", no: "03", title: "Timeline", span: "span-5",
-    blurb: "Every manuscript on one time axis, by topic: catalogue dates and model estimates with their ranges. Zoom and pan.",
+    blurb: "How much Peirce wrote on each topic, year by year: one stacked dot per manuscript, dated or estimated. Zoom into any period.",
     mini(ms) {
       const W = 400, H = 96, x = (v) => (v - 1850) / 65 * W;
       let s = `<svg class="mini" viewBox="0 0 ${W} ${H + 16}" aria-hidden="true">`;
@@ -475,9 +475,11 @@
     let ms;
     try { ms = await P.manuscripts(); } catch (err) { return fail(host, err); }
     host.innerHTML = `<div id="tl-ctl"></div><div id="tl-tiles"></div>
-      <div class="block"><div class="ctl" style="margin:0 0 8px"><span class="ctl-lab">Layout</span><div class="pills" id="tl-split" role="radiogroup" aria-label="Timeline layout"></div></div>
-      <p class="lead">One dot per manuscript. Hover a dot for its title, topic and range; click it to open the manuscript. The undated estimates are pulled towards the 1890s, as in cross-validation.</p>
-      <div class="legend"><span style="--c:var(--s1)">Dated: catalogue date (line: source range)</span><span style="--c:var(--s2)" id="tl-leg2"></span></div>
+      <div class="block"><div class="ctl" style="margin:0 0 8px;flex-wrap:wrap;gap:8px 12px"><span class="ctl-lab">Layout</span><div class="pills" id="tl-split" role="radiogroup" aria-label="Timeline layout"></div>
+        <span class="ctl-lab" style="width:auto;margin-left:12px">Date ranges</span><div class="pills" id="tl-ranges" role="radiogroup" aria-label="Date ranges"></div></div>
+      <p class="lead">Each manuscript is one dot, stacked per year (in busy topics the dots merge into bars): the taller a column, the more Peirce wrote on that topic that year.
+      <b style="color:var(--s1)">Cyan</b> = dated in the catalogue, <b style="color:var(--s2)">amber</b> = undated, placed at the model's estimate. Hover a column to see each manuscript\'s title and date range; click to open it. Drag on the chart to zoom into a period.</p>
+      <div class="legend"><span style="--c:var(--s1)">Dated (catalogue year)</span><span style="--c:var(--s2)" id="tl-leg2"></span><span style="--c:var(--violet)">Peirce's life</span></div>
       ${P.zoomBar("tl")}<div id="tl-body"></div></div>`;
     const ctx = { kind: "tl", all: ms, draw: () => drawTl() };
     const drawTl = () => {
@@ -485,14 +487,19 @@
       if (!body) return;
       const nd = rows.filter((m) => m.dated).length;
       $("tl-tiles").innerHTML = tilesShown(rows.length, nd);
-      $("tl-leg2").textContent = `Undated: ${P.state.model} estimate (line: 80% range)`;
+      $("tl-leg2").textContent = `Undated (estimate by ${P.state.model})`;
+      P.pills($("tl-ranges"), { off: "On hover", on: "Show all" }, (k) => (k === "on") === P.state.ranges, (k) => { P.state.ranges = k === "on"; drawTl(); }, "radio");
       P.pills($("tl-split"), { split: "Each topic in its own row", together: "All together" }, (k) => (k === "split") === P.state.split, (k) => { P.state.split = k === "split"; drawTl(); }, "radio");
       const tl = P.timeline(P.widthOf(body), rows);
       body.innerHTML = tl.svg;
       const svg = body.querySelector("svg");
-      P.pointHover(svg, tl.points, (q) => q && q.lo < q.hi - 1
-        ? `<line x1="${q.lo}" x2="${q.hi}" y1="${q.y}" y2="${q.y}" class="hl"/><circle cx="${q.x}" cy="${q.y}" r="5" class="hl" style="fill:none"/>`
-        : q ? `<circle cx="${q.x}" cy="${q.y}" r="5" class="hl" style="fill:none"/>` : "");
+      P.pointHover(svg, tl.points, (q) => {
+        if (!q) return "";
+        const c = q.m.dated ? "var(--s1)" : "var(--s2)";
+        return (q.lo < q.hi - 1 ? `<line x1="${q.lo}" x2="${q.hi}" y1="${q.y}" y2="${q.y}" style="stroke:${c};stroke-width:3;stroke-linecap:round;opacity:.9"/>
+          <line x1="${q.lo}" x2="${q.lo}" y1="${q.y - 5}" y2="${q.y + 5}" style="stroke:${c};stroke-width:2"/><line x1="${q.hi}" x2="${q.hi}" y1="${q.y - 5}" y2="${q.y + 5}" style="stroke:${c};stroke-width:2"/>` : "") +
+          `<circle cx="${q.x}" cy="${q.y}" r="6" style="fill:none;stroke:#fff;stroke-width:2"/>`;
+      });
       P.zoomable(svg, tl, ctx);
     };
     P.filterControls($("tl-ctl"), ms, drawTl);
