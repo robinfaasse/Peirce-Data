@@ -1,4 +1,4 @@
-/* Peirce Observatory: the eight sub-apps (and the manuscript page).
+/* Peirce Observatory: the seven sub-apps (and the manuscript page).
  * Each app has a small dashboard preview (mini) and a full view (render). */
 (function () {
   "use strict";
@@ -7,24 +7,6 @@
   const yr = (v) => Math.round(v);
 
   // ------------------------------------------------------------ minis
-  function miniSpark(values, colors, W = 400, H = 90) {
-    // stacked mini bars; values: array of series arrays
-    const n = values[0].length, slot = W / n, bw = Math.max(slot - 1.2, 1);
-    const tot = values[0].map((_, i) => values.reduce((s, v) => s + v[i], 0));
-    const max = Math.max(...tot, 1);
-    let s = `<svg class="mini" viewBox="0 0 ${W} ${H + 16}" aria-hidden="true">`;
-    for (let i = 0; i < n; i++) {
-      let base = H;
-      values.forEach((v, k) => {
-        const h = v[i] / max * (H - 4);
-        if (h > 0) s += `<rect class="glow-${k ? "s2" : "s1"}" x="${i * slot}" y="${base - h}" width="${bw}" height="${h}" rx="1" style="fill:${colors[k]}"/>`;
-        base -= h;
-      });
-    }
-    s += `<line x1="0" x2="${W}" y1="${H}" y2="${H}" style="stroke:var(--grid)"/>`;
-    [1860, 1880, 1900].forEach((t) => { s += `<text x="${(t - 1850) * slot}" y="${H + 13}">${t}</text>`; });
-    return s + `</svg>`;
-  }
 
   // ------------------------------------------------------------ apps
   const APPS = [];
@@ -72,39 +54,35 @@
   // 03 ---------------------------------------------------------------- Timeline
   APPS.push({
     id: "timeline", no: "03", title: "Timeline", span: "span-5",
-    blurb: "How much Peirce wrote on each topic, year by year: one stacked dot per manuscript, dated or estimated. Zoom into any period.",
+    blurb: "How much Peirce wrote each year, per topic or all together: dated manuscripts in cyan, estimated ones in amber. Zoom into any period.",
     mini(ms) {
-      const W = 400, H = 96, x = (v) => (v - 1850) / 65 * W;
-      let s = `<svg class="mini" viewBox="0 0 ${W} ${H + 16}" aria-hidden="true">`;
-      [1860, 1880, 1900].forEach((t) => { s += `<line x1="${x(t)}" x2="${x(t)}" y1="0" y2="${H}" style="stroke:var(--grid)"/><text x="${x(t)}" y="${H + 13}" text-anchor="middle">${t}</text>`; });
-      let d = "", u = "";
+      const n = 65, d = new Array(n).fill(0), u = new Array(n).fill(0);
+      const ys = [];
       for (const m of ms) {
-        const c = `<circle cx="${x(m.dated ? m.date[0] : m.m.hybrid_gbm[0]).toFixed(1)}" cy="${(4 + P.jitter(m.id) * (H - 8)).toFixed(1)}" r="1.5"/>`;
-        if (m.dated) d += c; else u += c;
+        const y = m.dated ? m.date[0] : m.m.hybrid_gbm[0];
+        ys.push(y);
+        (m.dated ? d : u)[Math.min(Math.max(Math.floor(y) - 1850, 0), n - 1)]++;
       }
-      return s + `<g class="glow-s2" style="fill:var(--s2);opacity:.75">${u}</g><g class="glow-s1" style="fill:var(--s1);opacity:.8">${d}</g></svg>`;
+      ys.sort((a, b) => a - b);
+      const W = 400, H = 100, slot = W / n, bw = Math.max(slot - 1.4, 1), max = Math.max(...d.map((v, i) => v + u[i]));
+      let s = `<svg class="mini" viewBox="0 0 ${W} ${H + 16}" aria-hidden="true">`;
+      [1860, 1880, 1900].forEach((t) => { s += `<line x1="${(t - 1850) * slot}" x2="${(t - 1850) * slot}" y1="0" y2="${H}" style="stroke:var(--grid)"/><text x="${(t - 1850 + 0.5) * slot}" y="${H + 13}" text-anchor="middle">${t}</text>`; });
+      for (let i = 0; i < n; i++) {
+        const hd = d[i] / max * (H - 4), hu = u[i] / max * (H - 4), x = i * slot + (slot - bw) / 2;
+        if (hd) s += `<rect class="glow-s1" x="${x.toFixed(1)}" y="${(H - hd).toFixed(1)}" width="${bw.toFixed(1)}" height="${hd.toFixed(1)}" rx="1" style="fill:var(--s1)"/>`;
+        if (hu) s += `<rect class="glow-s2" x="${x.toFixed(1)}" y="${(H - hd - hu - (hd ? 1 : 0)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hu.toFixed(1)}" rx="1" style="fill:var(--s2)"/>`;
+      }
+      s += `<line x1="0" x2="${W}" y1="${H}" y2="${H}" style="stroke:rgba(140,170,220,.25)"/></svg>`;
+      const nd = ms.filter((m) => m.dated).length;
+      return `<div style="width:100%">${s}<div class="mini-cap"><span><b>${fmt(ms.length)}</b> manuscripts · median ${Math.round(ys[Math.floor(ys.length / 2)])}</span>
+        <span><i style="background:var(--s1)"></i>${fmt(nd)} dated <i style="background:var(--s2)"></i>${fmt(ms.length - nd)} estimated</span></div></div>`;
     },
     render: renderTimeline,
   });
 
-  // 04 ---------------------------------------------------------------- Per year
-  APPS.push({
-    id: "per-year", no: "04", title: "Manuscripts per year", span: "span-4",
-    blurb: "How many manuscripts Peirce wrote each year: dated ones, with the estimated undated ones stacked on top.",
-    mini(ms) {
-      const d = new Array(65).fill(0), u = new Array(65).fill(0);
-      for (const m of ms) {
-        const i = Math.min(Math.max(Math.floor(m.dated ? m.date[0] : m.m.hybrid_gbm[0]) - 1850, 0), 64);
-        (m.dated ? d : u)[i]++;
-      }
-      return miniSpark([d, u], ["var(--s1)", "var(--s2)"]);
-    },
-    render: renderPerYear,
-  });
-
   // 05 ---------------------------------------------------------------- Map
   APPS.push({
-    id: "map", no: "05", title: "Maps & clusters", span: "span-4",
+    id: "map", no: "04", title: "Maps & clusters", span: "span-6",
         blurb: "UMAP and t-SNE maps of style and topic, with HDBSCAN clusters: manuscripts that write alike sit together.",
     mini(ms, ds, meta, cl) {
       const W = 400, H = 200, side = H;
@@ -123,7 +101,7 @@
 
   // 06 ---------------------------------------------------------------- Models
   APPS.push({
-    id: "models", no: "06", title: "Models & accuracy", span: "span-4",
+    id: "models", no: "05", title: "Models & accuracy", span: "span-6",
     blurb: "Five models compared in grouped cross-validation: mean error, ranges that hold, and where they go wrong.",
     mini(ms, ds, meta) {
       const names = P.MODEL_NAMES.slice().sort((a, b) => meta.cv[a].MAE - meta.cv[b].MAE).concat(["baseline_median"]);
@@ -143,7 +121,7 @@
 
   // 07 ---------------------------------------------------------------- Pipeline
   APPS.push({
-    id: "pipeline", no: "07", title: "From catalogue to training set", span: "span-6",
+    id: "pipeline", no: "06", title: "From catalogue to training set", span: "span-6",
     blurb: "How 2,509 catalogue records became 914 training manuscripts, and how the transcriptions were cleaned.",
     mini(ms, ds) {
       const W = 520, rowH = 17, H = ds.funnel.length * rowH, left = 190, max = ds.funnel[0].n;
@@ -161,7 +139,7 @@
 
   // 08 ---------------------------------------------------------------- Composition
   APPS.push({
-    id: "composition", no: "08", title: "Dataset composition", span: "span-6",
+    id: "composition", no: "07", title: "Dataset composition", span: "span-6",
     blurb: "Years, text length, topics and sources of the training set compared with the undated manuscripts.",
     mini(ms, ds) {
       const n = 6, W = 520, rowH = 17, H = n * rowH, left = 100;
@@ -510,47 +488,6 @@
   const tilesShown = (n, nd) => `<div class="tiles"><div class="tile"><div class="num">${fmt(n)}</div><div class="lab">manuscripts shown</div></div>
     <div class="tile"><div class="num">${fmt(nd)}</div><div class="lab">dated</div></div>
     <div class="tile"><div class="num">${fmt(n - nd)}</div><div class="lab">undated, estimated by ${esc(P.state.model)}</div></div></div>`;
-
-  // ---------------------------------------------------------- 04 per year
-  async function renderPerYear(host) {
-    loading(host);
-    let ms;
-    try { ms = await P.manuscripts(); } catch (err) { return fail(host, err); }
-    host.innerHTML = `<div id="py-ctl"></div><div id="py-tiles"></div>
-      <div class="block"><h2>Manuscripts per year</h2><p class="lead">Dated manuscripts by catalogue year, with the estimated years of the undated ones stacked on top. Hover a bar for the numbers.</p>
-      <div class="legend"><span style="--c:var(--s1)">Dated</span><span style="--c:var(--s2)" id="py-leg2"></span></div><div id="py-body"></div><div id="py-table"></div></div>
-      <div class="grid2"><div class="block"><h2>By decade</h2><div id="py-dec"></div></div><div class="block"><h2>Busiest years</h2><div id="py-top"></div></div></div>`;
-    const draw = () => {
-      const rows = P.visible(ms), body = $("py-body");
-      if (!body) return;
-      const hg = P.histogram(P.widthOf(body), rows);
-      body.innerHTML = hg.svg;
-      $("py-leg2").textContent = `Undated (estimated by ${P.state.model})`;
-      const tot = hg.years.map((_, i) => hg.dated[i] + hg.und[i]);
-      const peak = tot.indexOf(Math.max(...tot));
-      const ys = rows.map(P.year).sort((a, b) => a - b), med = ys.length ? ys[Math.floor(ys.length / 2)] : 0;
-      $("py-tiles").innerHTML = `<div class="tiles"><div class="tile"><div class="num">${fmt(rows.length)}</div><div class="lab">manuscripts shown</div></div>
-        <div class="tile"><div class="num">${rows.length ? hg.years[peak] : "–"}</div><div class="lab">busiest year (${tot[peak] || 0} manuscripts)</div></div>
-        <div class="tile"><div class="num">${rows.length ? yr(med) : "–"}</div><div class="lab">median year</div></div>
-        <div class="tile"><div class="num">${fmt(rows.filter((m) => P.year(m) >= 1890 && P.year(m) < 1911).length)}</div><div class="lab">from 1890 to 1910</div></div></div>`;
-      $("py-table").innerHTML = P.tableHtml(["Year", "Dated", "Undated (estimated)"], hg.years.map((y, i) => [String(y), hg.dated[i], hg.und[i]]).filter((r) => r[1] + r[2] > 0));
-      const decs = [], dd = [], du = [];
-      for (let d = 1850; d < 1920; d += 10) {
-        decs.push(d + "s");
-        dd.push(hg.dated.slice(d - 1850, d - 1840).reduce((a, b) => a + b, 0));
-        du.push(hg.und.slice(d - 1850, d - 1840).reduce((a, b) => a + b, 0));
-      }
-      const both = [{ name: "Dated", color: "--s1", glow: "glow-s1" }, { name: "Undated (estimated)", color: "--s2", glow: "glow-s2" }];
-      const w2 = P.widthOf($("py-dec"));
-      $("py-dec").innerHTML = P.vbars(w2, decs, [dd, du], both, { aria: "Manuscripts per decade", height: 220 });
-      const top = hg.years.map((y, i) => ({ y, n: tot[i], d: hg.dated[i], u: hg.und[i] })).sort((a, b) => b.n - a.n).slice(0, 8);
-      $("py-top").innerHTML = P.hbars(P.widthOf($("py-top")), top.map((t) => ({ label: String(t.y), values: [t.d, t.u] })), both, { labelW: 60, aria: "Busiest years" });
-      P.rowTips(host);
-    };
-    P.filterControls($("py-ctl"), ms, draw);
-    draw();
-    return { resize: draw };
-  }
 
   // --------------------------------------------------------------- 05 map
   // Attach UMAP coordinates and cluster labels (clusters.json) to the manuscripts.
