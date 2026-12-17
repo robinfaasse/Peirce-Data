@@ -12,6 +12,7 @@
 
   function setChrome(id, crumb) {
     document.body.classList.toggle("home", !id);
+    document.body.classList.toggle("route-how", id === "how");
     $("appnav").querySelectorAll("a").forEach((a) => {
       if (a.dataset.id === id) { a.setAttribute("aria-current", "page"); a.scrollIntoView({ block: "nearest", inline: "nearest" }); }
       else a.removeAttribute("aria-current");
@@ -28,7 +29,8 @@
         <div><p class="eyebrow">Charles S. Peirce · 1839–1914 · Houghton MS Am 1632</p>
           <h1>When did Peirce <em>write this?</em></h1>
           <p class="lede">Machine-learning year estimates for the manuscripts of Charles S. Peirce, made from the words of each transcription.
-          Pick a sub-app below: estimate a date, browse the collection, or look into the models and the data.</p></div>
+          Pick a sub-app below: estimate a date, browse the collection, or look into the models and the data.</p>
+          <p class="hero-cta"><a class="go" href="#/estimate">Estimate a date</a><a class="ghost" href="#/how">How it works</a></p></div>
         <div class="kpis" id="kpis">
           <div class="kpi"><div class="num">1,620</div><div class="lab">manuscripts by Peirce</div></div>
           <div class="kpi"><div class="num">914</div><div class="lab">dated, used for training</div></div>
@@ -105,6 +107,19 @@
     current = null;
   }
 
+  async function openHow() {
+    setChrome("how", "How it works");
+    document.title = "How it works · Peirce Observatory";
+    app.innerHTML = `<section class="view">
+      <div class="view-head"><a class="back" href="#/" aria-label="Back to the dashboard">${BACK}</a>
+        <div><span class="no">Guide</span><h1>How it works</h1></div>
+        <p>What this site does, in plain language: where the data comes from, how a computer can guess when a text was written, how we test it, and how to read the numbers.</p></div>
+      <div id="view-body"></div>
+      <nav class="pager" aria-label="Other pages"><a href="#/"><span>←</span><b>Dashboard</b></a><a class="next" href="#/estimate"><span>01 →</span><b>Estimate a date</b></a></nav></section>`;
+    await window.POHow.renderHow($("view-body"));
+    current = null;
+  }
+
   // ------------------------------------------------------------- router
   let lastRoute = null;
   function route() {
@@ -115,6 +130,7 @@
     current = null;
     const go = () => {
       if (h.startsWith("ms/")) return openManuscript(decodeURIComponent(h.slice(3)));
+      if (h === "how") return openHow();
       const a = APPS.find((x) => x.id === h);
       return a ? openApp(a) : home();
     };
