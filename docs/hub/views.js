@@ -104,16 +104,17 @@
 
   // 05 ---------------------------------------------------------------- Map
   APPS.push({
-    id: "map", no: "05", title: "Map of the manuscripts", span: "span-4",
-    blurb: "A t-SNE map of style and topic: manuscripts that write alike sit together, coloured by year.",
-    mini(ms) {
-      const e = P.mapExtent(ms), W = 400, H = 200, side = H;
+    id: "map", no: "05", title: "Maps & clusters", span: "span-4",
+        blurb: "UMAP and t-SNE maps of style and topic, with HDBSCAN clusters: manuscripts that write alike sit together.",
+    mini(ms, ds, meta, cl) {
+      const W = 400, H = 200, side = H;
+      const pts = cl ? ms.map((m, i) => ({ xy: cl.umap[i], k: cl.labels.umap[i] })) : ms.map((m) => ({ xy: m.xy, k: -2, y: m.dated ? m.date[0] : m.m.hybrid_gbm[0] }));
+      const e = P.mapExtent(pts, "xy");
       const sx = (v) => (W - side) / 2 + (v - e[0]) / (e[1] - e[0]) * side, sy = (v) => (e[3] - v) / (e[3] - e[2]) * H;
       let s = `<svg class="mini" viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
-      for (const m of ms) {
-        const c = P.yearColor(m.dated ? m.date[0] : m.m.hybrid_gbm[0]);
-        s += m.dated ? `<circle cx="${sx(m.xy[0]).toFixed(1)}" cy="${sy(m.xy[1]).toFixed(1)}" r="1.4" fill="${c}"/>`
-                     : `<circle cx="${sx(m.xy[0]).toFixed(1)}" cy="${sy(m.xy[1]).toFixed(1)}" r="1.3" fill="none" stroke="${c}" stroke-width=".7"/>`;
+      for (const p of pts.sort((a, b) => (a.k >= 0) - (b.k >= 0))) {
+        const c = p.k === -2 ? P.yearColor(p.y) : P.clusterColor(p.k);
+        s += `<circle cx="${sx(p.xy[0]).toFixed(1)}" cy="${sy(p.xy[1]).toFixed(1)}" r="${p.k === -1 ? 1 : 1.5}" fill="${c}"/>`;
       }
       return s + `</svg>`;
     },
@@ -545,30 +546,88 @@
   }
 
   // --------------------------------------------------------------- 05 map
+  // Attach UMAP coordinates and cluster labels (clusters.json) to the manuscripts.
+  async function withClusters() {
+    const [ms, cl] = await Promise.all([P.manuscripts(), P.load("clusters.json")]);
+    if (!ms[0].umap) ms.forEach((m, i) => { m.umap = cl.umap[i]; m.cl = { umap: cl.labels.umap[i], map: cl.labels.tsne[i] }; });
+    return { ms, cl };
+  }
+  const clusterName = (c) => `${c.cats[0][0]} · ${c.words.slice(0, 3).join(", ")}`;
+  const focus = { umap: null, map: null };
+
   async function renderMap(host) {
     loading(host);
-    let ms;
-    try { ms = await P.manuscripts(); } catch (err) { return fail(host, err); }
-    host.innerHTML = `<div id="map-ctl"></div><div id="map-tiles"></div>
-      <div class="block"><p class="lead">t-SNE map of the text features (style + topics of the hybrid model): manuscripts that are close write in a similar style about similar subjects.
-      Colour is the year; filled dots are dated, rings are undated (coloured by the estimate). Regions of one colour show that the features carry date information. Click a dot to open the manuscript.</p>
-      <div class="legend">≤${P.C0}<span class="ramp" style="${P.rampCss()}"></span>≥${P.C1}<span style="--c:var(--muted)">filled: dated</span><span class="ring">ring: undated</span></div>
-      ${P.zoomBar("map")}<div id="map-body"></div></div>`;
-    const ctx = { kind: "map", all: ms, draw: () => draw() };
-    const draw = () => {
-      const rows = P.visible(ms), body = $("map-body");
+    let ms, cl;
+    try { ({ ms, cl } = await withClusters()); } catch (err) { return fail(host, err); }
+    const block = (kind, title, lead) => `<div class="block"><h2>${title}</h2><p class="lead">${lead}</p>
+      <div class="legend" id="leg-${kind}"></div>${P.zoomBar(kind)}<div id="body-${kind}"></div><div id="cl-${kind}"></div></div>`;
+    host.innerHTML = `<div id="map-ctl"></div>
+      <div class="controls"><div class="ctl"><span class="ctl-lab">Colour by</span><div class="pills" id="map-colour" role="radiogroup" aria-label="Colour by"></div></div></div>
+      <div id="map-tiles"></div>
+      ${block("umap", "UMAP map", "UMAP of the same text features as the t-SNE map below (style + 100 topics of the hybrid model, standardised, 50 PCA components). UMAP keeps more of the large-scale layout than t-SNE, so distances between groups mean a bit more. Clusters: HDBSCAN on the 2D UMAP map.")}
+      ${block("map", "t-SNE map", "t-SNE of the text features: manuscripts that are close write in a similar style about similar subjects. Clusters: HDBSCAN on the 2D t-SNE map. Grey dots are not in any cluster (HDBSCAN leaves sparse points out).")}
+      <div class="block"><h2>How the clusters were made</h2><ol>
+        <li><b>Features.</b> The hybrid model's input: 209 style features and 100 TF-IDF topics per manuscript, standardised and reduced to 50 dimensions with PCA.</li>
+        <li><b>Maps.</b> t-SNE (perplexity 30) and UMAP (15 neighbours, min_dist 0) bring the 50 dimensions down to 2.</li>
+        <li><b>HDBSCAN</b> finds dense groups on each 2D map (UMAP: min cluster size ${cl.settings.umap.min_cluster_size}, min samples ${cl.settings.umap.min_samples};
+          t-SNE: ${cl.settings.tsne.min_cluster_size} and ${cl.settings.tsne.min_samples}). Points between groups are left unclustered rather than forced in.</li>
+        <li><b>Names.</b> Each cluster is described by its most common Robin topic, its median year (catalogue date, or the estimate for undated ones), and the words most typical of it compared with the other clusters (class-based TF-IDF). Clusters are numbered from early to late.</li>
+      </ol><p class="lead" style="margin-top:10px">Clusters are not used by the dating models; they are a way to read the maps. Clusters with a narrow year range show that style and topic carry date information.</p></div>`;
+    const ctxs = {
+      umap: { kind: "umap", key: "umap", all: ms, clusters: cl.clusters.umap, draw: () => draw("umap") },
+      map: { kind: "map", key: "xy", all: ms, clusters: cl.clusters.tsne, draw: () => draw("map") },
+    };
+    const desc = (kind) => (m) => {
+      let h = P.describe(m);
+      const k = m.cl[kind], c = ctxs[kind].clusters[k];
+      return h + (k >= 0 ? `<br>Cluster ${k + 1}: ${esc(clusterName(c))}` : `<br>Not in a cluster`);
+    };
+    function draw(kind) {
+      const ctx = ctxs[kind], rows = P.visible(ms), body = $("body-" + kind);
       if (!body) return;
-      $("map-tiles").innerHTML = tilesShown(rows.length, rows.filter((m) => m.dated).length);
-      const mp = P.map(P.widthOf(body), rows, ms);
+      const byCl = P.state.colorBy === "cluster";
+      $("leg-" + kind).innerHTML = byCl
+        ? `<span style="--c:var(--muted)">colour: HDBSCAN cluster (number at its centre)</span><span style="--c:rgba(139,152,174,.6)">grey: not in a cluster</span>`
+        : `≤${P.C0}<span class="ramp" style="${P.rampCss()}"></span>≥${P.C1}<span style="--c:var(--muted)">filled: dated</span><span class="ring">ring: undated</span>`;
+      const mp = P.map(P.widthOf(body), rows, ms, { kind, key: ctx.key, clusters: ctx.clusters, focus: byCl ? focus[kind] : null });
       body.innerHTML = mp.svg;
       const svg = body.querySelector("svg");
-      P.pointHover(svg, mp.points, (q) => (q ? `<circle cx="${q.x}" cy="${q.y}" r="6" class="hl" style="fill:none"/>` : ""));
+      P.pointHover(svg, mp.points, (q) => (q ? `<circle cx="${q.x}" cy="${q.y}" r="6" class="hl" style="fill:none"/>` : ""), desc(kind));
       P.zoomable(svg, mp, ctx);
+      // cluster list
+      const counts = {};
+      for (const m of rows) counts[m.cl[kind]] = (counts[m.cl[kind]] || 0) + 1;
+      const noise = counts[-1] || 0;
+      $("cl-" + kind).innerHTML = `<div class="tablewrap"><table class="data cl-table"><thead><tr><th>#</th><th>Cluster</th><th class="hide-sm">Top topics</th><th class="hide-sm">Typical words</th><th class="n">Median year</th><th class="n hide-sm">Middle 50%</th><th class="n">Shown</th></tr></thead><tbody>` +
+        ctx.clusters.map((c) => `<tr class="cl-row${focus[kind] === c.k ? " on" : ""}" data-k="${c.k}" tabindex="0">
+          <td><span class="swatch" style="background:${P.clusterColor(c.k)};box-shadow:0 0 8px ${P.clusterColor(c.k)}"></span>${c.k + 1}</td>
+          <td>${esc(c.cats[0][0])}</td><td class="hide-sm">${c.cats.map(([t, n]) => `${esc(t)} <span class="status">${Math.round(n / c.n * 100)}%</span>`).join(", ")}</td>
+          <td class="hide-sm" style="font-family:var(--mono);font-size:.8rem">${esc(c.words.join(" "))}</td>
+          <td class="n">${Math.round(c.median_year)}</td><td class="n hide-sm">${Math.round(c.iqr[0])}–${Math.round(c.iqr[1])}</td><td class="n">${fmt(counts[c.k] || 0)} / ${fmt(c.n)}</td></tr>`).join("") +
+        `</tbody></table></div><p class="status" style="margin:8px 0 0">${fmt(noise)} shown manuscripts are not in a cluster. Click a cluster to highlight it on the map${focus[kind] != null ? "; click it again to show all" : ""}.</p>`;
+      const toggle = (e) => {
+        const r = e.target.closest(".cl-row");
+        if (!r) return;
+        const k = +r.dataset.k;
+        focus[kind] = focus[kind] === k ? null : k;
+        if (P.state.colorBy !== "cluster") { P.state.colorBy = "cluster"; colourPills(); return drawAll(); }
+        draw(kind);
+      };
+      $("cl-" + kind).onclick = toggle;
+      $("cl-" + kind).onkeydown = (e) => { if (e.key === "Enter") toggle(e); };
+    }
+    const drawAll = () => {
+      const rows = P.visible(ms);
+      $("map-tiles").innerHTML = tilesShown(rows.length, rows.filter((m) => m.dated).length);
+      draw("umap"); draw("map");
     };
-    P.filterControls($("map-ctl"), ms, draw);
-    P.wireZoomBar(ctx);
-    draw();
-    return { resize: draw };
+    const colourPills = () => P.pills($("map-colour"), { cluster: "HDBSCAN cluster", year: "Year" }, (k) => P.state.colorBy === k,
+      (k) => { P.state.colorBy = k; colourPills(); drawAll(); }, "radio");
+    colourPills();
+    P.filterControls($("map-ctl"), ms, drawAll);
+    P.wireZoomBar(ctxs.umap); P.wireZoomBar(ctxs.map);
+    drawAll();
+    return { resize: drawAll };
   }
 
   // ------------------------------------------------------------ 06 models

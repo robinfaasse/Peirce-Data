@@ -369,3 +369,8 @@ code { background: rgba(94, 225, 255, .1); }
 .m-est-wrap { justify-content: space-between; height: 100%; padding-top: 8px; }
 figure.ruler { margin: 0 0 20px; }
 @media (max-width: 640px) { .m-est-wrap > svg { display: none; } }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: 0; }
+.cl-row { cursor: pointer; }
+.cl-row:hover td, .cl-row.on td { background: var(--accent-softer); }
+.cl-table { margin-top: 14px; }
+.cl-table td:first-child, .cl-table td.n { white-space: nowrap; }

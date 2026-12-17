@@ -46,11 +46,11 @@
       t.style.setProperty("--my", (e.clientY - r.top) + "px");
     }));
     try {
-      const [ms, ds, meta] = await Promise.all([P.manuscripts(), P.load("dataset.json"), P.load("meta.json")]);
+      const [ms, ds, meta, cl] = await Promise.all([P.manuscripts(), P.load("dataset.json"), P.load("meta.json"), P.load("clusters.json").catch(() => null)]);
       if (!$("bento")) return;
       for (const a of APPS) {
         const el = $("pv-" + a.id);
-        if (el) el.innerHTML = a.mini(ms, ds, meta);
+        if (el) el.innerHTML = a.mini(ms, ds, meta, cl);
       }
       const nd = ms.filter((m) => m.dated).length, train = ms.filter((m) => m.train).length;
       $("kpis").innerHTML = `<div class="kpi"><div class="num" data-to="${ms.length}">0</div><div class="lab">manuscripts by Peirce</div></div>
