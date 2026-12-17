@@ -43,7 +43,7 @@
   }
 
   // Shared filter state for the timeline, histogram, map and library.
-  const state = { model: "hybrid_gbm", which: "both", cats: null, split: true, tlDom: null, mapDom: null, tlMode: "zoom", mapMode: "zoom" };
+  const state = { model: "hybrid_gbm", which: "both", cats: null, split: true, tlDom: null, mapDom: null, umapDom: null, tlMode: "zoom", mapMode: "zoom", umapMode: "zoom", colorBy: "cluster" };
   const cats = () => catsOrder || [];
   const year = (m) => (m.dated ? m.date[0] : m.m[state.model][0]);
   const range = (m) => (m.dated ? [m.date[1], m.date[2] + 1] : [m.m[state.model][1], m.m[state.model][2]]);
@@ -292,31 +292,59 @@
     return { svg: s + `</svg>`, dated, und, years };
   }
 
-  function mapExtent(all) {
-    const xs = all.map((m) => m.xy[0]), ys = all.map((m) => m.xy[1]);
+  function mapExtent(all, key = "xy") {
+    const xs = all.map((m) => m[key][0]), ys = all.map((m) => m[key][1]);
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
     const r = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2;
     return [cx - r, cx + r, cy - r, cy + r];
   }
 
-  function map(W, rows, all) {
-    const side = Math.min(W, 720), H = side, pad = 10;
-    const [x0, x1, y0, y1] = state.mapDom || mapExtent(all);
+  // Categorical colours for HDBSCAN clusters, distinct on the night sky.
+  const CLUSTER_COLORS = ["#5ee1ff", "#ffb547", "#a78bfa", "#6ee7a8", "#ff7eb6", "#f5e663", "#4f9dff", "#ff8a5c",
+    "#c4f5ff", "#b9e769", "#e879f9", "#38d9c0", "#ffd0a1", "#9aa8ff", "#ff5d73", "#d6c4ff"];
+  const clusterColor = (k) => (k < 0 ? "rgba(139,152,174,.45)" : CLUSTER_COLORS[k % CLUSTER_COLORS.length]);
+
+  // opts: { kind: "map" | "umap", key: "xy" | "umap", clusters: [...] or null, focus: cluster k or null }
+  function map(W, rows, all, opts = { kind: "map", key: "xy" }) {
+    const side = Math.min(W, 720), H = side, pad = 10, key = opts.key, byCl = state.colorBy === "cluster" && opts.clusters;
+    const [x0, x1, y0, y1] = state[opts.kind + "Dom"] || mapExtent(all, key);
     const ox = (W - side) / 2;
     const sx = (v) => ox + pad + (v - x0) / (x1 - x0) * (side - 2 * pad);
     const sy = (v) => pad + (y1 - v) / (y1 - y0) * (H - 2 * pad);
+    const cid = "clip-" + opts.kind;
     let s = `<svg class="viz" viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of manuscripts by text features">`;
-    s += `<defs><radialGradient id="mapbg" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="rgba(94,225,255,.07)"/><stop offset="1" stop-color="rgba(94,225,255,0)"/></radialGradient></defs>`;
-    s += `<rect x="${ox}" y="0" width="${side}" height="${H}" rx="12" style="fill:url(#mapbg);stroke:var(--grid)"/>`;
+    s += `<defs><radialGradient id="bg-${opts.kind}" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="rgba(94,225,255,.07)"/><stop offset="1" stop-color="rgba(94,225,255,0)"/></radialGradient></defs>`;
+    s += `<rect x="${ox}" y="0" width="${side}" height="${H}" rx="12" style="fill:url(#bg-${opts.kind});stroke:var(--grid)"/>`;
     const points = [];
-    s += `<clipPath id="map-clip"><rect x="${ox}" y="0" width="${side}" height="${H}" rx="12"/></clipPath><g clip-path="url(#map-clip)"><g class="content">`;
-    const sorted = rows.slice().sort((a, b) => a.dated - b.dated);
+    s += `<clipPath id="${cid}"><rect x="${ox}" y="0" width="${side}" height="${H}" rx="12"/></clipPath><g clip-path="url(#${cid})"><g class="content">`;
+    const ck = (m) => m.cl[opts.kind];
+    const sorted = byCl ? rows.slice().sort((a, b) => (ck(a) >= 0) - (ck(b) >= 0)) : rows.slice().sort((a, b) => a.dated - b.dated);
+    const cent = {};
     for (const m of sorted) {
-      const px = sx(m.xy[0]), py = sy(m.xy[1]), c = yearColor(year(m));
+      const px = sx(m[key][0]), py = sy(m[key][1]);
+      if (byCl) {
+        const k = ck(m);
+        if (k >= 0) { const c = cent[k] || (cent[k] = { x: 0, y: 0, n: 0 }); c.x += px; c.y += py; c.n++; }
+      }
       if (px < ox + 2 || px > ox + side - 2 || py < 2 || py > H - 2) continue;
-      s += m.dated ? `<circle class="dot" cx="${px}" cy="${py}" r="3.5" style="fill:${c}"/>`
-                   : `<circle cx="${px}" cy="${py}" r="3.2" style="fill:var(--bg);stroke:${c}" stroke-width="1.6"/>`;
+      if (byCl) {
+        const k = ck(m), dim = opts.focus != null && k !== opts.focus;
+        s += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${k < 0 ? 2.2 : 3.4}" style="fill:${clusterColor(k)}" ${dim ? 'opacity=".12"' : k < 0 ? 'opacity=".6"' : ""} ${m.dated ? "" : 'stroke="rgba(7,11,20,.9)" stroke-width=".8"'}/>`;
+      } else {
+        const c = yearColor(year(m));
+        s += m.dated ? `<circle class="dot" cx="${px}" cy="${py}" r="3.5" style="fill:${c}"/>`
+                     : `<circle cx="${px}" cy="${py}" r="3.2" style="fill:var(--bg);stroke:${c}" stroke-width="1.6"/>`;
+      }
       points.push({ x: px, y: py, m });
+    }
+    if (byCl) {
+      for (const [k, c] of Object.entries(cent)) {
+        const cx = c.x / c.n, cy = c.y / c.n;
+        if (cx < ox || cx > ox + side || cy < 0 || cy > H) continue;
+        if (opts.focus != null && +k !== opts.focus) continue;
+        s += `<g class="cl-label" data-k="${k}" style="pointer-events:none"><circle cx="${cx}" cy="${cy}" r="11" style="fill:rgba(7,11,20,.82);stroke:${clusterColor(+k)};stroke-width:1.5"/>
+          <text x="${cx}" y="${cy + 4}" text-anchor="middle" style="fill:${clusterColor(+k)};font:600 11px var(--mono)">${+k + 1}</text></g>`;
+      }
     }
     s += `</g></g><g class="hlg"></g><g class="zoomg"></g></svg>`;
     const plot = { x0: ox, x1: ox + side, y0: 0, y1: H };
@@ -361,8 +389,8 @@
     if (!el) return;
     if (ctx.kind === "tl") el.textContent = state.tlDom ? `Showing ${Math.round(state.tlDom[0])}–${Math.round(state.tlDom[1])}` : "";
     else {
-      const e = mapExtent(ctx.all);
-      el.textContent = state.mapDom ? `Zoomed ${((e[1] - e[0]) / (state.mapDom[1] - state.mapDom[0])).toFixed(1)}×` : "";
+      const e = mapExtent(ctx.all, ctx.key), d = state[ctx.kind + "Dom"];
+      el.textContent = d ? `Zoomed ${((e[1] - e[0]) / (d[1] - d[0])).toFixed(1)}×` : "";
     }
   }
   function setDom(ctx, dom) {
@@ -380,7 +408,7 @@
       state.tlDom = dom;
     } else {
       if (dom) {
-        const full = mapExtent(ctx.all), fs = full[1] - full[0];
+        const full = mapExtent(ctx.all, ctx.key), fs = full[1] - full[0];
         let cx = (dom[0] + dom[1]) / 2, cy = (dom[2] + dom[3]) / 2;
         const r = Math.max(dom[1] - dom[0], dom[3] - dom[2], fs * 0.02) / 2;
         if (2 * r >= fs) dom = null;
@@ -390,7 +418,7 @@
           dom = [cx - r, cx + r, cy - r, cy + r];
         }
       }
-      state.mapDom = dom;
+      state[ctx.kind + "Dom"] = dom;
     }
     ctx.draw();
   }
@@ -400,7 +428,7 @@
       const c = center ? center[0] : (a + b) / 2;
       setDom(ctx, [c - (c - a) * factor, c + (b - c) * factor]);
     } else {
-      const [x0, x1, y0, y1] = state.mapDom || mapExtent(ctx.all);
+      const [x0, x1, y0, y1] = state[ctx.kind + "Dom"] || mapExtent(ctx.all, ctx.key);
       const cx = center ? center[0] : (x0 + x1) / 2, cy = center ? center[1] : (y0 + y1) / 2;
       setDom(ctx, [cx - (cx - x0) * factor, cx + (x1 - cx) * factor, cy - (cy - y0) * factor, cy + (y1 - cy) * factor]);
     }
@@ -448,7 +476,7 @@
           const [d0, d1] = state.tlDom || [Y0, Y1], d = a[0] - b[0];
           setDom(ctx, [d0 + d, d1 + d]);
         } else {
-          const [x0, x1, y0, y1] = state.mapDom || mapExtent(ctx.all), dx = a[0] - b[0], dy = a[1] - b[1];
+          const [x0, x1, y0, y1] = state[ctx.kind + "Dom"] || mapExtent(ctx.all, ctx.key), dx = a[0] - b[0], dy = a[1] - b[1];
           setDom(ctx, [x0 + dx, x1 + dx, y0 + dy, y1 + dy]);
         }
       } else {
@@ -509,6 +537,6 @@
   window.PO = {
     $, fmt, esc, Y0, Y1, MODEL_NAMES, MODEL_LABEL, MODEL_DESC, load, manuscripts, cats, state, year, range, visible,
     jitter, yearColor, rampCss, C0, C1, showTip, hideTip, rowTips, pointHover, msHref, describe, niceMax, hbarPath, vbarPath,
-    tableHtml, legend, widthOf, hbars, vbars, timeline, histogram, map, mapExtent, zoomBar, wireZoomBar, zoomable, filterControls, pills,
+    tableHtml, legend, widthOf, hbars, vbars, timeline, histogram, map, mapExtent, clusterColor, zoomBar, wireZoomBar, zoomable, filterControls, pills,
   };
 })();

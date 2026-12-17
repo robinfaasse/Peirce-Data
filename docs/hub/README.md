@@ -8,7 +8,7 @@ A dashboard version of the dating site. The home page shows eight sub-apps as sm
 | 02 | Manuscript library | search, filter and sort all 1,624 manuscripts; click one to read it |
 | 03 | Timeline | every manuscript on one time axis, per topic, with zoom and pan |
 | 04 | Manuscripts per year | stacked histogram (dated + estimated), by decade, busiest years |
-| 05 | Map of the manuscripts | t-SNE map of style + topic features, coloured by year |
+| 05 | Maps & clusters | UMAP and t-SNE maps of style + topic features, with HDBSCAN clusters (or colour by year) |
 | 06 | Models & accuracy | cross-validation scores, estimate vs catalogue date, error and coverage by period |
 | 07 | From catalogue to training set | filtering funnel and the cleaning rules |
 | 08 | Dataset composition | years, length, topics and sources: training vs undated |
@@ -19,3 +19,9 @@ Routes are hash-based (`#/library`, `#/ms/<id>`, ...), so links to a sub-app or 
 
 Files: `index.html` (frame), `hub.css` (dark observatory style), `core.js` (data, charts, zoom),
 `views.js` (the eight sub-apps and the manuscript page), `app.js` (router and dashboard).
+
+## Maps & clusters data
+
+`docs/model/clusters.json` (UMAP coordinates, HDBSCAN labels on both maps, cluster descriptions) is made by
+`code/dating/export_clusters.py` after `code/clean_data.py`. It needs `node`, `umap-learn` and `scikit-learn >= 1.3`;
+the features come from `code/dating/web_features.js`, which runs the web engine on the exported model files.
